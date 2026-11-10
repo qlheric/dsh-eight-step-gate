@@ -1,0 +1,10 @@
+node_modules/
+.dsh-eight-step-gate/
+*.log
+
+# 临时调试残留（不入库）：tmp-debug.mjs / tmp-*.mjs / tmp_*.mjs
+tmp-debug.mjs
+tmp-*.mjs
+tmp_*.mjs
+*.tmp.js
+*.tgz

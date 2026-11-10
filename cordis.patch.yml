@@ -1,0 +1,7 @@
+# dsh-eight-step-gate —— bundle patch layer
+#
+# 把八步质量门插入 profile 的层栈（id 固定为 eight-step-gate，profile patch 可定向覆盖它的 config）。
+- insert:
+    - id: eight-step-gate
+      name: '@qlheric/dsh-eight-step-gate'
+      config: {}

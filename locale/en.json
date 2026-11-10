@@ -1,0 +1,4 @@
+{
+  "title": "DSH Eight-Step Gate",
+  "description": "An executable gate chain that breaks \"can AI-written code ship\" into eight steps. This batch ships step 6 (fake-test assertion probe) and step 3 (dangerous-pattern gate): line-by-line findings, a coverage ledger, conclusions carrying file:line, a single exit-code meaning, and a --self-test negative control per gate."
+}
