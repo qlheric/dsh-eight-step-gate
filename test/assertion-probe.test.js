@@ -196,3 +196,9 @@ test('报告里必须明写「模型 advisory，非确定性门」', async () =>
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('Python assert 语句 / pytest.raises 算强断言（AT-01 不再误报）', () => {
+  assert.deepEqual(detectAssertions('    assert x == 1'), [{ kind: 'strong', id: 'strong' }])
+  assert.deepEqual(detectAssertions('    assert(x)'), [{ kind: 'strong', id: 'strong' }])
+  assert.deepEqual(detectAssertions('    with pytest.raises(ValueError):'), [{ kind: 'strong', id: 'strong' }])
+})

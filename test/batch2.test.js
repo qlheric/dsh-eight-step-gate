@@ -675,3 +675,21 @@ test('跨门：四道门都不修改被审目标项目', async () => {
     await rm(root, { recursive: true, force: true })
   }
 })
+
+import { stripHashCommentsAndStringsDetailed } from '../lib/edge-conditions.js'
+
+test('EC-01：Python/PowerShell 的 # 注释与字符串里的路径不算除法', () => {
+  const text = '# var/gates/last-green.json fallback HEAD~1\nx = "docs/runbook.md"\ny = total / n\n'
+  const { code } = stripHashCommentsAndStringsDetailed(text)
+  const hits = detectDivisionRisks(code, code.join('\n'))
+  assert.equal(hits.length, 1, JSON.stringify(hits))
+  assert.equal(hits[0].divisor, 'n')
+})
+
+
+test('EC-01：Python pathlib 的 Path / name 路径拼接不算除法', () => {
+  const text = 'from pathlib import Path\nroot = Path(".")\nsrc = root / "x"\n'
+  const { code } = stripHashCommentsAndStringsDetailed(text)
+  const hits = detectDivisionRisks(code, code.join('\n'), 'demo.py')
+  assert.equal(hits.length, 0, JSON.stringify(hits))
+})

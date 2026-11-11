@@ -1,3 +1,9 @@
+## 0.1.1 — 2026-11-12
+
+- **EC-01**：新增 `stripHashCommentsAndStringsDetailed`，按扩展名剥离 Python/PowerShell/shell/Ruby 的 `#` 注释与字符串（含 Python 三引号），修复「路径里的 `/` 被当除法」误报（实测 `scripts/dev_gate.py`、`scripts/rollback.ps1`）。
+- **AT-01**：强断言清单补 Python 家族 —— `assert cond`、`assert(...)`、`pytest.raises(...)`、`self.assertXxx(...)`，修复「Python 测试文件有断言却判零断言」误报（实测 50 条 AT-01 全为 Python 假阳性）。
+- 新增回归测试：EC-01 不误报路径/字符串、AT-01 识别 Python assert。
+
 # 更新记录
 
 只记对外能看到的变化：工具面、判据、兼容声明。
