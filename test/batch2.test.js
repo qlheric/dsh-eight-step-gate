@@ -693,3 +693,20 @@ test('EC-01：Python pathlib 的 Path / name 路径拼接不算除法', () => {
   const hits = detectDivisionRisks(code, code.join('\n'), 'demo.py')
   assert.equal(hits.length, 0, JSON.stringify(hits))
 })
+
+test('EC-01：PowerShell 块注释 / here-string 里的路径不误报', () => {
+  const text = '<# 用法：powershell -File scripts/x.ps1 /tmp #>\n$log = @"\n  path C:/tmp/x\n"@\nWrite-Host $log\n'
+  const { code } = stripHashCommentsAndStringsDetailed(text)
+  const hits = detectDivisionRisks(code, code.join('\n'), 'demo.ps1')
+  assert.equal(hits.length, 0, JSON.stringify(hits))
+})
+
+test('EC-01：tmp_path / name 与 cmd /c 不误报', () => {
+  const py = 'from pathlib import Path\ntmp_path = Path(".")\np = tmp_path / "x.json"\n'
+  const { code } = stripHashCommentsAndStringsDetailed(py)
+  assert.equal(detectDivisionRisks(code, code.join('\n'), 'demo.py').length, 0)
+
+  const ps = '& cmd /c "run.cmd" 2>&1\n'
+  const psCode = stripHashCommentsAndStringsDetailed(ps).code
+  assert.equal(detectDivisionRisks(psCode, psCode.join('\n'), 'demo.ps1').length, 0)
+})

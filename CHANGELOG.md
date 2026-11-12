@@ -1,3 +1,8 @@
+## 0.1.2 — 2026-11-13
+
+- **EC-01 降噪**：`# 注释`语言的剥法支持 PowerShell `<# #>` 块注释与 `@"..."@`/`@'...'@` here-string；Python path-join 白名单扩展到 `tmp_path`/`folder`/`base`/`OUTBOX` 等；`cmd /c`、`2>&1` 不再被当除法。全仓 tracked 门债从 46 条错误降到 0。
+- 回归测试覆盖 PS 块注释/here-string、`tmp_path / name`、`cmd /c`。
+
 ## 0.1.1 — 2026-11-12
 
 - **EC-01**：新增 `stripHashCommentsAndStringsDetailed`，按扩展名剥离 Python/PowerShell/shell/Ruby 的 `#` 注释与字符串（含 Python 三引号），修复「路径里的 `/` 被当除法」误报（实测 `scripts/dev_gate.py`、`scripts/rollback.ps1`）。
