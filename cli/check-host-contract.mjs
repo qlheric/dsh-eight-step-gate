@@ -36,11 +36,14 @@ const STRICT = flag('--strict')
  *
  * 为什么：本门扫 `.js/.mjs/.cjs`，坏样本若以源码形式存在于本文件，
  * 门扫自己时就会把夹具判成违规（假红）—— 同一类坑在断言探针/危险模式门上已踩过两次（F5/F8）。
- * 所以样本放 `test/fixtures/host-contract-samples.json`（非源码扩展名，不进扫描面）。
+ * 所以样本放 `lib/fixtures/host-contract-samples.json`（非源码扩展名，不进扫描面；且 `lib/**` 会被发布）。
  */
 function loadSamples() {
   const here = path.dirname(fileURLToPath(import.meta.url))
-  const file = path.join(here, "..", "test", "fixtures", "host-contract-samples.json")
+  // ★ 夹具必须放在**会被发布**的目录里（package.json 的 `files` 含 `lib/**`，不含 `test/`）。
+  //   2026-11-20 踩过：放在 test/fixtures 时，源码仓自检通过、**已装副本自检直接 ENOENT 退出 1**
+  //   —— "本地绿、装完坏"，正是最该防的那类发布缺陷。
+  const file = path.join(here, "..", "lib", "fixtures", "host-contract-samples.json")
   const parsed = JSON.parse(readFileSync(file, "utf8"))
   return { bad: parsed.bad, good: parsed.good }
 }

@@ -1,3 +1,17 @@
+## 0.3.7 — 2026-11-20
+
+**发布缺陷修复：已装副本的契约门自检 ENOENT。**（源码仓绿、装完坏 —— 最该防的那类）
+
+自检夹具原先放 `test/fixtures/host-contract-samples.json`，但 `package.json` 的 `files` 只含
+`lib/**` / `cli/**`，**不含 `test/`** ⇒ tarball 里没有夹具 ⇒ 已装副本 `--self-test` 抛
+`ENOENT ... test\fixtures\host-contract-samples.json` 并 **退出 1**（应为 2）。
+
+修法：夹具移到 `lib/fixtures/host-contract-samples.json`（`lib/**` 会被发布），路径与注释同步。
+
+**为什么会漏**：我只在**源码仓**里跑自检，没在**已装副本**里跑。这条已写进防再犯：
+**凡发布物，自检必须在「安装副本」上再跑一次**（`dsh-gate selftest` 现在跑的就是已装副本）。
+
+验收：已装副本三套自检 **2 / 2 / 2**；全套测试 **236 pass / 0 fail**。
 ## 0.3.6 — 2026-11-20
 
 **跳过也留痕**（`--status` 可查）+ 全局入口 `dsh-gate`。
@@ -250,6 +264,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
