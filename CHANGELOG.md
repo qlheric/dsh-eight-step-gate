@@ -1,3 +1,15 @@
+## 0.1.3 — 2026-11-20
+
+审查后修三个缺陷（都是「该红的没红 / 该绿的没绿」，与判据本身有关）：
+
+- **F1 · DP-02 漏「值形态」密钥（安全门对现役密钥是瞎的）**：原值形态模式要求「引号紧跟密钥」且字符类不含 `-` ⇒ 现役的 `sk-proj-*`（OpenAI）、`sk-ant-*`（Anthropic）、`"Bearer <key>"` 全部漏报；密钥落在数组 / config 对象 / 函数 `return` 里也漏。现在改为**按密钥自身形态判**（不要求变量名、不要求引号相邻），补 `sk-proj/svcacct/admin/or/ant`、`github_pat_`、Stripe、Google `AIza`、JWT。**新增 DP-08「高熵字面量」**：未知厂商的 token 靠香农熵 + 大小写数字混合判 ⇒ **只作候选(warn)，不判红**（哈希/base64/UUID 会命中，必须人判）。
+- **F2 · 假绿：可审对象为 0 却判 GREEN**：扫描根不存在 / 是文件 / 空目录时，`可审 0 / 已审 0` 却 `exit 0 GREEN` —— CI 里路径写错就静默放行，违反契约自己写的「3 = 目标不可读 ⇒ 不是通过」。修法落在契约层 `finalize()`：**可审 0 个 ⇒ MANUAL(3)**，六道门自动生效；且**只在「本来会绿」时降级，绝不覆盖 RED/MANUAL/ERROR**。
+- **F6 · DP-01 把非 SQL 当成 SQL（误报）**：`.update(\`${x}\`)`、`"update-install-" + ts`、`"please select-" + x` 都被判红（实测 4/6 误报）。修法：SQL 关键字必须构成**真正的语句片段**（带 `FROM` / `SET` / `INTO`）才继续判拼接。
+
+回归测试：新增 `test/audit-2026-11-20.test.js`（14 条负向对照：该红的红、该绿必须绿），全套 **178 pass / 0 fail**。
+真实仓库压测：`dsh-toolbox` 0 fail、`dsh-upkeep` 3 fail → **0 fail**、本插件 0 fail。
+
+**已知未修**：宿主工具面（`lib/tools*.js`）没有 try/catch 收口 —— 门内部抛异常时返回宿主工具错误而非 exit 4 结构化报告；影响低（宿主会把抛错显式回给模型，不是静默），为避免 6 处改写风险暂不改，记为已知限制。
 ## 0.1.2 — 2026-11-13
 
 - **EC-01 降噪**：`# 注释`语言的剥法支持 PowerShell `<# #>` 块注释与 `@"..."@`/`@'...'@` here-string；Python path-join 白名单扩展到 `tmp_path`/`folder`/`base`/`OUTBOX` 等；`cmd /c`、`2>&1` 不再被当除法。全仓 tracked 门债从 46 条错误降到 0。
@@ -77,3 +89,4 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+

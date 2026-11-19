@@ -207,8 +207,11 @@ test('缺陷2：自身规则定义文件被排除，且排除写进清单 + 覆�
 test('缺陷2：夹具区（esg:self-begin/end）被排除，且写明行号区间与依据', async () => {
   // 同上：正向验扫本插件真实目录（夹具区在 cli/dangerous-patterns.mjs 与测试文件里）
   const report = await runDangerousPatterns({ root: PLUGIN_ROOT })
-  // 夹具里的假密钥不该判红
-  assert.equal(report.findings.some((f) => f.ruleId === 'DP-02'), false)
+  // 夹具里的假密钥不该判**红**。
+  // ★ 2026-11-20：断言从"完全没有 DP-02"改成"没有 error 级 DP-02"——
+  //   因为 docs/审查报告 会引用真实形态的示例密钥（文档降级为候选，属正确行为），
+  //   本测试要验的是「夹具不被判红」，不是「全仓一个候选都没有」。
+  assert.equal(report.findings.some((f) => f.ruleId === 'DP-02' && f.severity === 'error'), false)
   const rangeSkip = report.coverage.skips.find((s) => s.path.includes('cli/dangerous-patterns.mjs:'))
   assert.notEqual(rangeSkip, undefined, '夹具区排除必须进覆盖账')
   assert.match(rangeSkip.path, /cli\/dangerous-patterns\.mjs:\d+-\d+/, '必须写明行号区间')

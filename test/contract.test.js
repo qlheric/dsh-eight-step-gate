@@ -16,10 +16,21 @@ test('退出码语义唯一：四个码四个意思', () => {
 
 test('零发现 ⇒ 报告里必须显式出现「未覆盖 — 复查」', () => {
   const report = createReport({ gateId: 'g', step: 1, title: 't', root: '/r', command: 'c' })
+  // ★ 2026-11-20：可审数必须 > 0 —— 可审 0 个时新契约判 MANUAL（见下一条），不是 GREEN。
+  report.coverage.scannable = 1
+  report.coverage.audited = 1
   finalize(report)
   const text = renderReport(report)
   assert.match(text, /未覆盖 — 复查/)
   assert.equal(report.exitCode, EXIT.GREEN)
+})
+
+test('可审对象为 0 ⇒ MANUAL(3)，不许 GREEN（假绿拦截）', () => {
+  const report = createReport({ gateId: 'g', step: 1, title: 't', root: '/r', command: 'c' })
+  finalize(report) // scannable 默认 0
+  assert.equal(report.exitCode, EXIT.MANUAL)
+  assert.equal(report.status, 'MANUAL')
+  assert.match(renderReport(report), /转人工/)
 })
 
 test('有 error 级发现 ⇒ 红（exit 2），结论带 file:line', () => {
@@ -33,6 +44,9 @@ test('有 error 级发现 ⇒ 红（exit 2），结论带 file:line', () => {
 
 test('只有 warn ⇒ 默认绿，但结论必须写明是候选', () => {
   const report = createReport({ gateId: 'g', step: 1, title: 't', root: '/r', command: 'c' })
+  // ★ 2026-11-20：可审数必须 > 0（可审 0 个 ⇒ MANUAL，见上一条）
+  report.coverage.scannable = 1
+  report.coverage.audited = 1
   warn(report, { ruleId: 'R-02', path: 'src/b.js', line: 7, message: '候选' })
   finalize(report)
   assert.equal(report.exitCode, EXIT.GREEN)

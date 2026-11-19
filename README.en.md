@@ -35,7 +35,7 @@ dsh-eight-step-gate/
 │   ├── registry.js       # registration/rollback layer (testable without deps)
 │   ├── requirement-coverage.js  # ① requirement coverage ledger (RC-01 ~ RC-07)
 │   ├── edge-conditions.js       # ② boundary conditions (EC-01 ~ EC-07)
-│   ├── dangerous-patterns.js    # ③ dangerous patterns (DP-01 ~ DP-07, 40 patterns)
+│   ├── dangerous-patterns.js    # ③ dangerous patterns (DP-01 ~ DP-08, incl. high-entropy secret detection)
 │   ├── assertion-probe.js       # ⑥ fake-test assertion probe (AT-01 ~ AT-06 + AT-MAP-01)
 │   ├── observability-rollback.js# ⑦ observability & rollback presence (OR-01 ~ OR-08)
 │   └── signoff.js               # ⑧ sign-off (SG-01 ~ SG-08)
@@ -90,7 +90,7 @@ Host compatibility: `>=0.2.2-rc.1 <0.3.0` (verified locally against 0.2.2-rc.1).
 |---|---|
 | **0** | green — nothing matched within this gate's scope |
 | **2** | red — findings (error-level rules hit; fix per the list) |
-| **3** | manual — **must not be treated as a pass** (missing input / empty rule table / anchor unavailable) |
+| **3** | manual — **must not be treated as a pass** (missing input / empty rule table / anchor unavailable / **zero scannable objects**) |
 | **4** | gate self-failure — the gate itself broke, not the reviewed code |
 
 ## Gates can go red: negative controls (**actually executed, not "designed to"**)

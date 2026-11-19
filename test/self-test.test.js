@@ -62,11 +62,16 @@ test('自检输出必须显式写「未覆盖 — 复查」', () => {
 
 // ── 门自身判据档（--rule-check）：规则表非空 + 每条规则可被触发 ──────────────
 
-test('危险模式门 --rule-check ⇒ exit 0 且七类规则都确认可被触发', () => {
+test('危险模式门 --rule-check ⇒ exit 0 且每条规则都确认可被触发', () => {
   const result = runCliWithArgs('dangerous-patterns.mjs', ['--rule-check'])
   assert.equal(result.status, 0, `期望 exit 0，实际 ${result.status}\n${result.stdout}\n${result.stderr}`)
   assert.match(result.stdout, /规则表自检通过/)
-  assert.match(result.stdout, /7\/7 条规则/)
+  // ★ 2026-11-20：不再写死 7/7 —— 规则条数会随规则表增长（现为 8 条，含 DP-08 高熵检测）。
+  //   这里验的是「N/N 且 N 与规则表条数一致」，不是某个具体数字。
+  const m = result.stdout.match(/(\d+)\/(\d+) 条规则/)
+  assert.notEqual(m, null, `输出里应有 N/N 条规则：\n${result.stdout}`)
+  assert.equal(m[1], m[2], '已核验数必须等于规则总数（不许有死规则）')
+  assert.equal(Number(m[2]) >= 7, true, '规则表至少 7 条')
 })
 
 test('--rule-check 的 JSON 输出必须给出每条规则的核验结论', () => {
