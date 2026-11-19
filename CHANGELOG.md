@@ -1,3 +1,42 @@
+## 0.3.6 — 2026-11-20
+
+**跳过也留痕**（`--status` 可查）+ 全局入口 `dsh-gate`。
+
+### 修的观测盲区
+
+跳过分支原先直接 `return`、**一个字节都不落** ⇒ "它活着但一直跳过"和"它根本没跑"在外部长得一模一样。
+实测暴露：重启后主仓 0 次真跑，状态目录 79 分钟毫无动静，无法判断活性。
+
+修法：新增 `recordAttempt()`，**每次尝试都记账**：
+- `lastAttemptAt` 每次尝试都更新（含跳过）
+- `lastRunAt` **只在真跑时**更新 ⇒ 冷却不会被跳过重置
+- `lastOutcome` ∈ GREEN / RED / MANUAL / ERROR / SKIP；`skipReason` 仅 SKIP 时有值
+- `recent` 保留最近 5 次尝试（看"是不是一直跳"）
+- 新增 `readAutoStatus(root)` + CLI `--status`
+
+`--status` 实测输出：
+```
+最近一次尝试：2026/11/20 06:43:24  结果：SKIP
+最近一次真跑：2026/11/20 05:11:13  状态：RED
+跳过原因：可审的改动文件 722 个 > 上限 200 —— 自动审查跳过，请手动跑 npm run gate:all
+```
+
+### 全局入口
+
+`npm run gate:all` 只在插件源码目录有效（老大平时在 `G:\workagent2`，那里没有这个 script）。
+已在 `~\.dsh\bin\dsh-gate.cmd`（该目录在 PATH）放全局入口：
+
+```
+dsh-gate              审当前目录改动（GREEN 静默）
+dsh-gate status       它最近真的在跑吗（含跳过原因）
+dsh-gate all          全仓六门
+dsh-gate contract     宿主演进契约门
+dsh-gate selftest     三套自检
+```
+
+⚠️ **`.cmd` 必须纯 ASCII**：中文注释会被 cmd 的 OEM 码页读成乱码并当命令执行（本轮踩过一次）。
+
+新增 4 条留痕测试（真跑记账 / 跳过记账且不重置冷却 / recent 连续尝试 / 冷却跳过也记）；全套 **236 pass / 0 fail**。
 ## 0.3.5 — 2026-11-20
 
 **第二层坑 + 防再犯门。** 0.3.4 修了"inject 传块数组"，但 `source.kind` 仍写着裸 `'plugin'` —— 那是**退役形制**。
@@ -211,6 +250,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 

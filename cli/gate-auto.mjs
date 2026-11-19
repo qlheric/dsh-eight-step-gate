@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { EXIT, renderReport } from '../lib/contract.js'
-import { runAutoReview, summarizeForChat } from '../lib/auto-review.js'
+import { readAutoStatus, runAutoReview, summarizeForChat } from '../lib/auto-review.js'
 import { DIFF_SCOPES } from '../lib/diff-scope.js'
 
 const argv = process.argv.slice(2)
@@ -116,10 +116,38 @@ async function main() {
 
   const root = opt('--root') ?? opt('--repo-root') ?? opt('-r') ?? argv.find((a) => !a.startsWith('--'))
   if (root === undefined || root === null || root === '') {
-    console.error('用法：node cli/gate-auto.mjs <root> [--scope uncommitted|staged|last-commit|branch] [--ignore-cooldown] [--json]')
+    console.error('用法：node cli/gate-auto.mjs <root> [--scope uncommitted|staged|last-commit|branch] [--ignore-cooldown] [--json] [--status]')
     console.error(`      可选范围：${DIFF_SCOPES.join(' / ')}`)
     console.error('      node cli/gate-auto.mjs --self-test')
     process.exit(EXIT.MANUAL)
+  }
+
+  // ── --status：看"它最近到底有没有在跑"（含跳过）──────────────────────
+  //   为什么需要：跳过分支原先不留痕 ⇒ "活着但一直跳过"和"根本没跑"长得一样。
+  if (flag("--status")) {
+    const status = await readAutoStatus(root)
+    const fmt = (ms) => (ms ? new Date(Number(ms)).toLocaleString("zh-CN", { hour12: false }) : "(从未)")
+    console.log(`根目录：${status.root}`)
+    console.log(`状态文件：${status.stateFile}`)
+    console.log(`最近一次尝试：${fmt(status.lastAttemptAt)}  结果：${status.lastOutcome ?? "(无记录)"}`)
+    console.log(`最近一次真跑：${fmt(status.lastRunAt)}  状态：${status.status ?? "-"}`)
+    if (status.skipReason) console.log(`跳过原因：${status.skipReason}`)
+    const recent = Array.isArray(status.recent) ? status.recent : []
+    if (recent.length > 0) {
+      console.log("")
+      console.log("最近 " + recent.length + " 次尝试：")
+      for (const r of recent) {
+        console.log(`  ${new Date(Number(r.at)).toLocaleString("zh-CN", { hour12: false })}  ${r.outcome}${r.reason ? "  " + r.reason : ""}`)
+      }
+    } else if (status.lastRunAt) {
+      console.log("")
+      console.log("（状态文件是本次升级前的旧格式：有真跑记录、但没有\"每次尝试\"的明细）")
+      console.log("  ⇒ 下一次尝试（真跑或跳过）开始就会有明细")
+    } else {
+      console.log("")
+      console.log("（还没有任何记录 —— 说明 turn/end 钩子一次都没触发过，或插件未生效）")
+    }
+    process.exit(0)
   }
 
   try {
