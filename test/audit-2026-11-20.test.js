@@ -21,7 +21,7 @@ import path from 'node:path'
 import {
   detectHighEntropySecret, runDangerousPatterns, scanFileForRules, shannonEntropy,
 } from '../lib/dangerous-patterns.js'
-import { runEdgeConditions } from '../lib/edge-conditions.js'
+import { runEdgeConditions, blankShebang, detectDivisionRisks } from '../lib/edge-conditions.js'
 import { runAssertionProbe } from '../lib/assertion-probe.js'
 import { EXIT } from '../lib/contract.js'
 
@@ -170,4 +170,28 @@ test('F6 · 真 SQL 拼接仍须命中（不许为了降误报把真问题放过
   ]) {
     assert.equal(hitsOf(line).some((h) => h.ruleId === 'DP-01'), true, `应命中：${line}`)
   }
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// F7：shebang 不是除法（`#!/usr/bin/env node` 曾被当成 `/usr/bin/env`）
+// ─────────────────────────────────────────────────────────────────────────────
+
+test('F7 · shebang 行不许被当成除法（实跑：7 个 CLI 各误报过一条）', async () => {
+  const root = await fixture({
+    'cli/x.mjs': '#!/usr/bin/env node\nimport { a } from "b"\nconsole.log(a)\n',
+  })
+  try {
+    const report = await runEdgeConditions({ root })
+    assert.equal(report.findings.some((f) => /分母 env/.test(f.message ?? '')), false,
+      'shebang 里的 /usr/bin/env 不许被当除法')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('F7 · shebang 修完仍抓到真除零 + blankShebang 只清第一行', () => {
+  assert.deepEqual(blankShebang(['#!/usr/bin/env node', 'a / b']), ['', 'a / b'])
+  assert.deepEqual(blankShebang(['a / b', 'c']), ['a / b', 'c'])
+  assert.deepEqual(blankShebang([]), [])
+  assert.equal(detectDivisionRisks(['export const f = (a, b) => a / b'], '').length > 0, true)
 })
