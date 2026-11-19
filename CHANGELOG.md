@@ -1,3 +1,8 @@
+## 0.3.2 — 2026-11-20
+
+- **自动审查报告标题改为如实**：原先照抄 `gate:all` 的"收口汇总（一条命令跑完六门）"，但自动模式只跑**改动面 + 相关门** ⇒ 改成「自动审查 · 只审改动面（N 个改动文件，范围 X）」，并把 `command` 一起改写。
+- 验收（实跑）：真密钥改动 ⇒ **exit 2** + 一句话摘要；干净改动 ⇒ **exit 0 且零输出**（真静默）；冷却中 ⇒ exit 3 + 明说"冷却中"。
+- 全套 **219 pass / 0 fail**。
 ## 0.3.1 — 2026-11-20
 
 - **接线抽成 `lib/host-wiring.js`**（`DEFAULT_AUTO_CONFIG` / `notifyAgent` / `registerAutoReview`），`index.js` 只做装配。
@@ -133,6 +138,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
