@@ -1,6 +1,6 @@
 {
   "name": "@qlheric/dsh-eight-step-gate",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "DSH 八步质量门（第一批）：第⑥步假测试断言探针 + 第③步危险模式门。零运行时依赖、只读、每道门自带 --self-test 阴性对照。",
   "type": "module",
   "license": "MIT",
@@ -63,11 +63,13 @@
     "selftest:edges": "node cli/edge-conditions.mjs --self-test",
     "selftest:observability": "node cli/observability-rollback.mjs --self-test",
     "selftest:signoff": "node cli/signoff.mjs --self-test",
-    "rule-check": "node cli/dangerous-patterns.mjs --rule-check"
+    "rule-check": "node cli/dangerous-patterns.mjs --rule-check",
+    "gate:all": "node cli/gate-all.mjs",
+    "selftest:all": "node cli/gate-all.mjs --self-test"
   },
   "meta": {
     "title": "DSH 八步质量门（Eight-Step Gate）",
-    "description": "把「AI 写的代码能不能上线」拆成八步的可执行门链。已交付六道门：第①步需求覆盖账、第②步边界条件、第③步危险模式（8 条规则，含高熵密钥检测 DP-08）、第⑥步假测试断言探针、第⑦步监控回滚存在性、第⑧步签字。逐行清单、覆盖账、结论带 file:line、退出码语义唯一、可审对象为 0 一律转人工（不假绿）、每道门自带 --self-test 阴性对照。"
+    "description": "把「AI 写的代码能不能上线」拆成八步的可执行门链。六道门（①需求覆盖账 ②边界条件 ③危险模式（8 条规则含高熵密钥检测）⑥假测试断言探针 ⑦监控回滚存在性 ⑧签字）+ 一条收口命令 npm run gate:all。逐行清单、覆盖账、退出码语义唯一、可审对象为 0 一律转人工（不假绿）、每道门自带 --self-test 阴性对照。"
   },
   "icon": "./icon.svg",
   "dsh": {

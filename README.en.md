@@ -84,6 +84,31 @@ Host compatibility: `>=0.2.2-rc.1 <0.3.0` (verified locally against 0.2.2-rc.1).
 | **⑦observability & rollback** | presence + parseability of runbook / rollback script / alert rules, and that the rollback script's `--help` actually runs | any missing ⇒ **red** (a `--help` that exits non-zero ⇒ red) |
 | **⑧sign-off** | sign-off record exists / each entry has a timestamp and a signer / scope covers the reviewed object / not expired / **bypass permissions explicitly disclosed** | any missing ⇒ **red**; **bypass present ⇒ red and must be reported** |
 
+## ★ One command runs all gates
+
+A gate nobody runs every time is not a gate. So there is one entry point:
+
+```bash
+npm run gate:all -- <project-root>                     # all six gates; any red makes the whole run red
+npm run gate:all -- <project-root> --only dangerous,assertions
+npm run gate:all -- <project-root> --skip requirements,signoff
+npm run gate:all -- <project-root> --strict
+npm run gate:all -- <project-root> --json
+```
+
+**Overall precedence**: `ERROR(4) > RED(2) > MANUAL(3) > GREEN(0)`
+
+- `ERROR` outranks everything because "this gate never ran" is louder than "this gate found a problem" — otherwise one RED would hide the gates that did not run at all.
+- `RED` outranks `MANUAL`: deal with the **definite** problem first, while still listing every manual gate verbatim.
+- The aggregate report has **one line per gate** (status + scannable/audited + error/warn counts); each sub-gate's findings are carried into the summary **one by one**, and its "unassessed" notes are preserved — never a bare total score.
+
+**The `--self-test` exit code is a deliberate, counter-intuitive convention**:
+it verifies "*a bad sample can be turned red*", so it **returns 2 when the self-test PASSES** (the bad sample did go red), and 4 when the self-test fails.
+⇒ **For CI gating use `gate:all`, not `selftest:all`** (the latter is for humans and for proving the gate during development).
+
+> When to use `--only`: `requirements` needs a requirement map, `observability` needs a runbook/rollback script, `signoff` needs a sign-off record.
+> If a repository does not have those artifacts yet, those gates honestly report **MANUAL** (not green). Narrow the scope with `--only` —
+> **never delete a gate just to make the run green**: MANUAL is saying "this part is not verified yet".
 ## Exit-code semantics (one code, one meaning)
 
 | Code | Meaning |

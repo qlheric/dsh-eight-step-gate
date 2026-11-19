@@ -83,6 +83,31 @@ dsh plugin --profile <你的 profile> add file:<绝对路径>/qlheric-dsh-eight-
 | **⑦监控回滚** | runbook / 回滚脚本 / 告警规则的**存在 + 可解析 + 回滚脚本 `--help` 跑得起来** | 缺一 ⇒ **红**（回滚脚本 `--help` 退非 0 ⇒ 红） |
 | **⑧签字** | 签字记录存在 / 每条有 timestamp 与签字人 / scope 覆盖被审对象 / 未过期 / **bypass 权限显式披露** | 缺一 ⇒ **红**；**bypass 存在 ⇒ 红且必须报出来** |
 
+## ★ 一条命令跑完（收口汇总）
+
+门造好了没人每次都跑，等于没有门。所以有一个收口命令：
+
+```bash
+npm run gate:all -- <项目根>                    # 跑全部六门，任一红即整体红
+npm run gate:all -- <项目根> --only dangerous,assertions   # 只跑这道两门
+npm run gate:all -- <项目根> --skip requirements,signoff   # 跳过这两门
+npm run gate:all -- <项目根> --strict           # 候选级发现也算红
+npm run gate:all -- <项目根> --json             # 机器可读
+```
+
+**整体优先级**：`ERROR(4) > RED(2) > MANUAL(3) > GREEN(0)`
+
+- `ERROR` 最高，因为"这一门根本没跑起来"比"验出了问题"更该被看见（否则一条 RED 会掩盖另外几门没跑）
+- `RED` 高于 `MANUAL`：有**确定**问题就先处理确定问题，同时把转人工的门原样列出来
+- 汇总报告里**每道门一行**（状态 + 可审/已审 + error/warn 计数），子门的发现**逐条带进汇总**，子门的"未评估项"也原样留痕 —— 不许只给一个总分
+
+**`--self-test` 的退出码是个反直觉但刻意的约定**：
+它验证的是"**坏样本能被判红**"，所以**成功时返回 2**（坏样本确实红了），自检失败才返回 4。
+⇒ **CI 门禁请用 `gate:all`，不要用 `selftest:all`**（后者是给人和开发时自证用的）。
+
+> 什么时候该用 `--only`：`requirements` 要有需求映射表、`observability` 要有 runbook/回滚脚本、`signoff` 要有签字记录；
+> 仓库还没有这些产物时，那几门会如实判 **MANUAL**（不是绿）。这时用 `--only` 精确圈范围，
+> **别为了凑绿把门删掉** —— MANUAL 就是在说"这部分还没验"。
 ## 退出码语义（一个码一个意思）
 
 | 码 | 含义 |
