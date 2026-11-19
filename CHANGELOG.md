@@ -1,3 +1,17 @@
+## 0.3.0 — 2026-11-20
+
+**新增自动审查（`gate:auto` + 宿主钩子）：只审改动面，GREEN 静默，只报 RED/MANUAL。**
+
+存在的理由：门造好了没人每次都跑，等于没有门。`gate:all` 只解决了"能一条命令跑"，没解决"什么时候跑"。
+设计对照：opencode-review 的 `session.idle` + 冷却（`src/index.ts`）；取范围照它的三档（`src/tools/review-changes.ts`）。
+
+- **diff 范围**（`lib/diff-scope.js`，零依赖）：`uncommitted` / `staged` / `last-commit` / `branch` 四档；不经 shell（参数数组）；**删除的文件单独记出**（删测试/删鉴权是危险信号，不能当没发生）；非 git 或 git 出错 ⇒ **返回"取不到"而非"没改动"**。
+- **只审改动面**：`scanWorkspace` 新增 `onlyPaths`（转 `scanSpecificFiles`），三门透传 ⇒ 大仓也只扫改动的那几个文件。
+- **按改动内容筛门**（`selectAutoGates`）：任何改动都过③；改了源码才加②；改了测试才加⑥ —— 避免"改个 README 也弹断言探针 MANUAL"的永久噪音。
+- **GREEN 静默 + 冷却**（默认 120s）+ **改动 > 200 文件就不自动跑**（防拖慢每轮对话）。冷却状态写系统临时目录，**被审仓库一个字节都不写**。
+- **宿主接线**：监听 `session/event` 的 **`turn/end`**（只跑 `reason.kind === 'completed'`），`setImmediate` 异步执行不阻塞关轮；RED/MANUAL 才推一句话进会话，GREEN 静默。配置可在 profile `cordis.patch.yml` 覆盖（`enabled` / `scope` / `cooldownSeconds` / `maxChangedFiles`）。
+- ⚠️ 宿主**没有** `turn/end` 这个**监听事件**（Event 目录里最接近的 `agent/turn-stopping` 是 serial、会阻塞关轮）—— `turn/end` 是 **Session 事件**，必须经 `session/event` 观察。这条记在 `index.js` 注释里，防以后有人"顺手换成 turn-stopping"。
+- 新增 11 条测试（解析、筛门、冷却、静默、删除披露、非 git 不算没改动）；全套 **209 pass / 0 fail**。
 ## 0.2.2 — 2026-11-20
 
 - **F8 · 断言探针把测试夹具当真代码（误报）**：本仓 `test/assertion-probe.test.js` 里给检测器喂的坏样本（跨行空 catch 的模板串、注释掉的 `// assert…`）被判 AT-04 / AT-03。修法：把**自我声明机制从危险模式门抽到 `lib/scan.js`**（`GATE_PACKAGE_ROOT` / `evaluateSelfDeclaration` / 新增 `applySelfDeclarations`），断言探针接入同一套 **`esg:self-file` / `esg:self-begin…end` + realpath/SHA-256 锚定**；区间排除**清空行内内容但保留行号**，同一文件里的真测试照样被审。修后本仓 AT 误报 **4 → 0（GREEN）**。
@@ -110,6 +124,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 

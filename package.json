@@ -1,6 +1,6 @@
 {
   "name": "@qlheric/dsh-eight-step-gate",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "DSH 八步质量门（第一批）：第⑥步假测试断言探针 + 第③步危险模式门。零运行时依赖、只读、每道门自带 --self-test 阴性对照。",
   "type": "module",
   "license": "MIT",
@@ -65,11 +65,13 @@
     "selftest:signoff": "node cli/signoff.mjs --self-test",
     "rule-check": "node cli/dangerous-patterns.mjs --rule-check",
     "gate:all": "node cli/gate-all.mjs",
-    "selftest:all": "node cli/gate-all.mjs --self-test"
+    "selftest:all": "node cli/gate-all.mjs --self-test",
+    "gate:auto": "node cli/gate-auto.mjs",
+    "selftest:auto": "node cli/gate-auto.mjs --self-test"
   },
   "meta": {
     "title": "DSH 八步质量门（Eight-Step Gate）",
-    "description": "把「AI 写的代码能不能上线」拆成八步的可执行门链。六道门（①需求覆盖账 ②边界条件 ③危险模式（8 条规则含高熵密钥检测）⑥假测试断言探针 ⑦监控回滚存在性 ⑧签字）+ 一条收口命令 npm run gate:all。逐行清单、覆盖账、退出码语义唯一、可审对象为 0 一律转人工（不假绿）、每道门自带 --self-test 阴性对照。"
+    "description": "把「AI 写的代码能不能上线」拆成八步的可执行门链。六道门 + 两条入口：npm run gate:all（全仓六门）与 npm run gate:auto（只审改动面，GREEN 静默）；宿主内每轮结束自动跑。"
   },
   "icon": "./icon.svg",
   "dsh": {
