@@ -142,11 +142,22 @@ test('host-wiring · notifyAgent：拿不到 agent.inject 就退化成日志（�
   assert.equal(ok, false)
   assert.equal(logged.length, 1)
 
-  // agent.inject 存在 ⇒ 优先用它
+  // agent.inject 存在 ⇒ 优先用它，且必须是一条**消息对象**（不是内容块数组）
   let injected = null
-  const ctxWith = { get: () => ({ get: () => ({ inject: (parts) => { injected = parts } }) }) }
+  const ctxWith = { get: () => ({ get: () => ({ inject: (message) => { injected = message } }) }) }
   assert.equal(notifyAgent(ctxWith, { sessionId: 's' }, 'hi'), true)
-  assert.equal(injected[0].type, 'text')
+
+  // 宿主契约：inject(message: UserMessage) ⇒ { id, role, content, source }
+  // 传数组会写出 inserted:[[block]]，让整个会话打不开（2026-11-20 真事故）。
+  assert.equal(Array.isArray(injected), false, 'inject 收的是单条消息对象，不是数组')
+  assert.equal(typeof injected.id, 'string')
+  assert.ok(injected.id.length > 0, '消息 id 不能为空')
+  assert.equal(injected.role, 'user')
+  assert.ok(Array.isArray(injected.content), 'content 是内容块数组')
+  assert.equal(injected.content[0].type, 'text')
+  assert.equal(injected.content[0].text, 'hi')
+  assert.equal(injected.source.kind, 'plugin')
+  assert.equal(injected.source.plugin, 'dsh-eight-step-gate')
 })
 
 test('host-wiring · 默认配置：开着、冷却 120s、上限 200 个改动文件', () => {

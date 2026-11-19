@@ -1,3 +1,19 @@
+## 0.3.4 — 2026-11-20
+
+**修一个"会把宿主的会话写成永久打不开"的致命缺陷（当天两次真实事故）。**
+
+- **`notifyAgent` 传给 `agent.inject` 的是内容块数组，不是消息对象。**
+  宿主契约是 `agent.inject(message: UserMessage)`，内部 `inject → send → inbox.splice(…, [message])`
+  会把入参原样落成 `agent/inbox/spliced.inserted`。传 `[{type:'text',text}]` 就写出
+  `inserted: [[{…}]]`；会话格式校验要求每个成员都是**消息对象** ⇒ 下次打开该会话直接
+  `SessionFormatError: agent/inbox/spliced requires message objects`，**整个会话再也打不开**。
+  实证：`session-22c1ab40`（seq 59506）与 `session-9d1bebae`（seq 1152）两个会话因此损坏，
+  都发生在一次 RED 自动审查之后。修法：构造 `{ id, role:'user', content:[{type:'text',text}], source:{ kind:'plugin', plugin:'dsh-eight-step-gate' } }`。
+- **原测试把错误契约写死了**：`assert.equal(injected[0].type, 'text')` —— 断言的是"传了个块数组"。
+  已改成断言**消息对象**（非数组 / 有 id / role=user / content 块 / source.kind=plugin）。
+  **教训：接线测试要断言"宿主真正期望的形状"，不是断言"我传出去的东西"。**
+  全套 **223 pass / 0 fail**。
+
 ## 0.3.3 — 2026-11-20
 
 **修三个"会让自动审查偷偷失效"的缺陷（都是 2026-11-20 在主工作区实测发现的）。**
