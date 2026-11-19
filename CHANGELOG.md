@@ -1,3 +1,10 @@
+## 0.2.2 — 2026-11-20
+
+- **F8 · 断言探针把测试夹具当真代码（误报）**：本仓 `test/assertion-probe.test.js` 里给检测器喂的坏样本（跨行空 catch 的模板串、注释掉的 `// assert…`）被判 AT-04 / AT-03。修法：把**自我声明机制从危险模式门抽到 `lib/scan.js`**（`GATE_PACKAGE_ROOT` / `evaluateSelfDeclaration` / 新增 `applySelfDeclarations`），断言探针接入同一套 **`esg:self-file` / `esg:self-begin…end` + realpath/SHA-256 锚定**；区间排除**清空行内内容但保留行号**，同一文件里的真测试照样被审。修后本仓 AT 误报 **4 → 0（GREEN）**。
+- **F9 · `except … pass` 模式没锚定行首（误报）**：**测试名字里含这句话**也会被当成真吞异常（`test('except AssertionError: pass 算吞掉的失败', …)`）。修法：四处 Python `except` 模式加 `^\s*` + `m`（Python 的 `except` 永远是行首语句）；JS 侧 `catch` 不锚（`} catch {` 可以出现在行中）。
+- **六道门的「夹具排除」判据现在只有一份**（`scan.js`），dangerous-patterns 改为 re-export 保持向后兼容。
+- 新增 7 条回归测试（门外声明必须拒绝采信、门内区间必须可核、AT/F9 真阳性不许被连坐改坏）；全套 **198 pass / 0 fail**。
+- **F5 的处置**：别人仓库里"测试夹具有假密钥"现在有官方出口 —— 加一行 `esg:self-file reason=…` 即可（不必删测试、不必降级整类文件），见 README「排除机制」章节。
 ## 0.2.1 — 2026-11-20
 
 - **F7 · shebang 被当成除法（误报）**：`#!/usr/bin/env node` 里的 `/usr/bin/env` 被 EC-01 解析成分母 `env` —— 实测给本仓自己的 **7 个 CLI 各报一条误报**（`gate:all` 一跑就暴露）。修法：新增 `blankShebang()`，shebang 行整行清空（**保留行号，不错位**），不参与任何边界判定。修后本仓 EC-01 误报 **18 → 11 条**，且"裸变量当分母"的真阳性仍能抓到。
@@ -103,6 +110,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 

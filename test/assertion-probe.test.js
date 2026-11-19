@@ -41,18 +41,22 @@ test('注释掉的断言能认出来', () => {
 })
 
 test('跨行的空 catch 也能抓到（逐行正则抓不到的那种）', () => {
+  // esg:self-begin reason=夹具：跨行空 catch 的坏样本（喂给 detectSwallowedFailuresInFile），不是被审代码
   const text = `try {
   doThing()
 } catch {
 }
 `
+  // esg:self-end
   const hits = detectSwallowedFailuresInFile(text)
   assert.equal(hits.length >= 1, true)
   assert.equal(hits[0].id, 'empty-catch')
 })
 
 test('except AssertionError: pass 算吞掉的失败', () => {
+  // esg:self-begin reason=夹具：except AssertionError: pass 的坏样本字符串，不是被审代码
   const hits = detectSwallowedFailuresInFile('try:\n    assert x\nexcept AssertionError:\n    pass\n')
+  // esg:self-end
   assert.equal(hits.some((h) => h.id === 'except-assertionerror-pass'), true)
 })
 
@@ -79,6 +83,7 @@ test('改动 ↔ 测试映射：找得到 / 找不到', () => {
 test('体检一个"看着在测实际没测到"的测试文件', () => {
   const audit = auditTestFile({
     path: 'test/x.test.js',
+  // esg:self-begin reason=夹具：喂给 auditTestFile 的假测试文件内容（含注释掉的断言 / 弱断言），不是被审代码
     text: `test('a', () => {
   expect(x).toBeDefined()
 })
@@ -86,6 +91,7 @@ test('b', () => {
   // assert.equal(x, 1)
 })
 `,
+  // esg:self-end
   })
   assert.equal(audit.testCases, 2)
   assert.equal(audit.weakCount, 1)
