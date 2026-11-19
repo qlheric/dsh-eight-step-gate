@@ -1,3 +1,12 @@
+## 0.3.1 — 2026-11-20
+
+- **接线抽成 `lib/host-wiring.js`**（`DEFAULT_AUTO_CONFIG` / `notifyAgent` / `registerAutoReview`），`index.js` 只做装配。
+  理由：`index.js` 要 `import { defineTool } from '@deepseek-ai/dsh-tools'`（宿主包），纯 Node 环境解析不了 ⇒
+  **接线逻辑放在那里就测不了**。抽出来后用假 ctx 完整验证"什么时候跑、跑完推什么"。
+- 新增 **10 条接线测试**：只认 `turn/end` + `completed`（出错/中断不审）、没 cwd 不跑、
+  **GREEN 静默 / RED 才推**、跑挂只记日志不抛、同会话并发保护、`notifyAgent` 退化路径、
+  默认配置断言（开着 / 120s / 200 文件上限）。
+- 全套 **219 pass / 0 fail**。
 ## 0.3.0 — 2026-11-20
 
 **新增自动审查（`gate:auto` + 宿主钩子）：只审改动面，GREEN 静默，只报 RED/MANUAL。**
@@ -124,6 +133,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
