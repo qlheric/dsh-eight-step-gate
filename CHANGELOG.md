@@ -1,3 +1,44 @@
+## 0.3.5 — 2026-11-20
+
+**第二层坑 + 防再犯门。** 0.3.4 修了"inject 传块数组"，但 `source.kind` 仍写着裸 `'plugin'` —— 那是**退役形制**。
+
+### 第二层坑（宿主 asar 原文取证）
+
+```
+lib/types/message-sources.js:
+  if (kind === 'plugin') return rewritePluginSource(source, seq, role)
+rewritePluginSource 注释："source record whose `kind` is `'plugin'`" → producerKind()，并丢弃 plugin 字段
+另一条准入路径注释："refuses retired plugin wrappers"
+```
+
+⇒ `{ kind: 'plugin', plugin: X }` 只在**读旧会话的迁移路径**上被接住；
+**新写入必须直写 `plugin:<名字>` 且不再带 `plugin` 字段**（佐证：`dsh-better-sidebar` 用 `plugin:dsh-better-sidebar`）。
+
+修法：`source: { kind: 'plugin:dsh-eight-step-gate' }`；新增 `buildUserMessage()` **写前形状自检**
+（role / content 非空数组且每块 `{type:'text',text}` / source.kind 非空且非裸 plugin / 无 plugin 字段 / id 非空），
+不合格**宁可不推**、退化成日志。
+
+### 防再犯：新增契约门 `check:host-contract`
+
+- HC-01 `agent/child/session.inject([…])` 首参是数组 ⇒ **红**（正是本次事故形态）
+- HC-02 消息 `source` 里的裸 `'plugin'` ⇒ **红**；单独一行 `kind:'plugin'` ⇒ 候选（无法确认是否 source）
+- HC-03 `source` 仍带 `plugin` 字段 ⇒ 红
+- HC-04 `agent.inject({…})` 同行缺 role/id ⇒ 红
+- HC-05 有写会话调用但无形状自检 ⇒ 候选
+- **两条 fail-closed 守卫**：可审 0 ⇒ **MANUAL(3)**（不许绿，F2 的同一个教训）；读取/解析失败单列披露
+- 共用 `esg:self-file` / `esg:self-begin…end` 排除机制（否则门自己的夹具会被自己判红）
+- 自检样本放 JSON 夹具（不放源码，避免自扫假红）
+
+### 实测（2026-11-20）
+
+- 自扫本仓：**可审 36 / GREEN**
+- 扫全部已装插件（4664 个文件）：**error 2**
+  - `dsh-plugin-marketplace/index.js:121` `source: { kind:"plugin", ... }` —— 但那是**发给 LLM 的请求消息**（`ctx.llm.stream`），不写 `inserted` ⇒ 过时形制、非致命
+  - `@qlheric/dsh-eight-step-gate/lib/host-wiring.js:65` —— 本仓已修，待重装
+- 空目录 ⇒ **MANUAL(3)**（不假绿）
+
+测试断言从「我传出去的块数组」改成「宿主期望的消息契约」（`role/content/source.kind/id` + 不是数组）。
+新增 9 条契约门测试 + 接线断言加固；全套 **232 pass / 0 fail**。
 ## 0.3.4 — 2026-11-20
 
 **修一个"会把宿主的会话写成永久打不开"的致命缺陷（当天两次真实事故）。**
@@ -170,6 +211,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 

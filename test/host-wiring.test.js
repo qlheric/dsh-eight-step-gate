@@ -156,8 +156,12 @@ test('host-wiring · notifyAgent：拿不到 agent.inject 就退化成日志（�
   assert.ok(Array.isArray(injected.content), 'content 是内容块数组')
   assert.equal(injected.content[0].type, 'text')
   assert.equal(injected.content[0].text, 'hi')
-  assert.equal(injected.source.kind, 'plugin')
-  assert.equal(injected.source.plugin, 'dsh-eight-step-gate')
+  // ★ 2026-11-20 第二层坑：`source.kind` 写裸 `'plugin'` 是**退役形制**。
+  //   宿主 asar 原文：`if (kind === 'plugin') return rewritePluginSource(...)`
+  //   （只在"读旧会话"时迁移，另一条准入路径明写 refuses retired plugin wrappers）。
+  //   新写入必须直写 `plugin:<名字>`，且**不再带 plugin 字段**。
+  assert.equal(injected.source.kind, 'plugin:dsh-eight-step-gate')
+  assert.equal(Object.prototype.hasOwnProperty.call(injected.source, 'plugin'), false)
 })
 
 test('host-wiring · 默认配置：开着、冷却 120s、上限 200 个改动文件', () => {

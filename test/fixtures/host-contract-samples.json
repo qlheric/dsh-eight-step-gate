@@ -1,0 +1,10 @@
+{
+  "_why": "契约门 --self-test 的坏样本。放 JSON 而不是 .mjs，是为了避免『门自己的夹具被门扫到而假红』——同一类坑我们在断言探针/危险模式门上踩过两次（F5/F8）。",
+  "bad": [
+    { "name": "bad-array.mjs", "expect": "HC-01", "text": "agent.inject([{ type: \"text\", text: \"hi\" }])\n" },
+    { "name": "bad-kind.mjs", "expect": "HC-02", "text": "agent.inject({ id: \"1\", role: \"user\", content: [], source: { kind: \"plugin\", plugin: \"x\" } })\n" },
+    { "name": "bad-field.mjs", "expect": "HC-03", "text": "const s = { source: { kind: \"plugin:x\", plugin: \"x\" } }\n" },
+    { "name": "bad-missing.mjs", "expect": "HC-04", "text": "agent.inject({ content: [{ type: \"text\", text: \"hi\" }] })\n" }
+  ],
+  "good": "const msg = { id: \"a\", role: \"user\", content: [{ type: \"text\", text: \"x\" }], source: { kind: \"plugin:demo\" } }\nagent.inject(buildUserMessage(msg))\n"
+}
