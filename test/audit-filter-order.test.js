@@ -1,0 +1,96 @@
+/**
+ * 过滤顺序 + 上限行为 + 返回字段 的回归测试（2026-11-20 修的真实缺陷）。
+ *
+ * 修的是什么：
+ *   · 原实现**先判改动总数上限、后过滤** ⇒ 大工作区（工具缓存/调研克隆占几千条）永远超上限
+ *     ⇒ 自动审查在主战场上**永远跳过**。
+ *   · 更糟的一版：collect 用 maxChangedFiles 先截断 ⇒ "先过滤后判上限"退化成"先截断后过滤"
+ *     ⇒ **静默只审了前 200 个**（少审还报绿）。
+ *   · 成功路径返回未过滤的 changed ⇒ 报告里"可审"显示成总数（数字骗人）。
+ */
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { isAuditablePath, runAutoReview, DEFAULT_MAX_CHANGED_FILES } from '../lib/auto-review.js'
+
+function sh(cmd, args, cwd) {
+  return new Promise((resolve) => {
+    const c = spawn(cmd, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    c.stdout.on('data', () => {})
+    c.stderr.on('data', () => {})
+    c.on('close', (code) => resolve(code))
+    c.on('error', () => resolve(-1))
+  })
+}
+
+async function repoWith(files) {
+  const base = await mkdtemp(path.join(tmpdir(), 'esg-cap-'))
+  if ((await sh('git', ['init', '-q'], base)) !== 0) return null
+  await sh('git', ['config', 'user.email', 't@example.com'], base)
+  await sh('git', ['config', 'user.name', 't'], base)
+  await writeFile(path.join(base, 'base.js'), 'export const a = 1\n', 'utf8')
+  await sh('git', ['add', '-A'], base)
+  await sh('git', ['commit', '-q', '-m', 'base'], base)
+  for (const [rel, content] of Object.entries(files)) {
+    const target = path.join(base, rel)
+    await mkdir(path.dirname(target), { recursive: true })
+    await writeFile(target, content, 'utf8')
+  }
+  return base
+}
+
+test('过滤 · 顶层点/下划线目录排除；普通源码保留', () => {
+  assert.equal(isAuditablePath('.orca-update/x.json'), false)
+  assert.equal(isAuditablePath('_research/x.js'), false)
+  assert.equal(isAuditablePath('_tmp/a.py'), false)
+  assert.equal(isAuditablePath('tools/x.mjs'), true)
+  assert.equal(isAuditablePath('src/a.ts'), true)
+  // 非文本扩展名
+  assert.equal(isAuditablePath('src/a.png'), false)
+  // 可以关掉"顶层点/下划线"规则
+  assert.equal(isAuditablePath('_research/x.js', { excludeTopDirs: false }), true)
+  // 可以用 excludePathParts 追加
+  assert.equal(isAuditablePath('tools/x.mjs', { excludePathParts: ['tools'] }), false)
+})
+
+test('上限 · 先过滤再判上限：脏目录不把可审文件挤出上限', async (t) => {
+  // 造 30 个不该审的（.cache）+ 3 个该审的；上限设 10
+  // 若"先判总数" ⇒ 33 > 10 ⇒ 错跳过；正确实现应放行（可审只有 3 个）
+  const files = {}
+  for (let i = 0; i < 30; i += 1) files[`.cache/junk${i}.json`] = '{"a":1}'
+  for (let i = 0; i < 3; i += 1) files[`src/real${i}.js`] = 'export const x = 1\n'
+  const repo = await repoWith(files)
+  if (repo === null) { t.skip('git 不可用'); return }
+  try {
+    const r = await runAutoReview({ root: repo, maxChangedFiles: 10, persistState: false, ignoreCooldown: true })
+    assert.equal(r.ran, true, `可审只有 3 个（上限 10）⇒ 必须跑，实际跳过：${r.skippedReason}`)
+    assert.equal(r.changed.files.length, 3, '返回的必须是**过滤后**清单')
+    assert.equal(r.changed.totalFiles, 33, '同时保留改动总数，便于披露')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test('上限 · 可审数真超限 ⇒ 明确跳过（不许静默只审一部分）', async (t) => {
+  const files = {}
+  for (let i = 0; i < 12; i += 1) files[`src/f${i}.js`] = 'export const x = 1\n'
+  const repo = await repoWith(files)
+  if (repo === null) { t.skip('git 不可用'); return }
+  try {
+    const r = await runAutoReview({ root: repo, maxChangedFiles: 5, persistState: false, ignoreCooldown: true })
+    assert.equal(r.ran, false)
+    assert.match(r.skippedReason, /可审的改动文件 12 个 > 上限 5/)
+    assert.equal(r.changed.files.length, 12, '跳过时也要报出真实可审数')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test('上限 · 默认上限是 200', () => {
+  assert.equal(DEFAULT_MAX_CHANGED_FILES, 200)
+})
