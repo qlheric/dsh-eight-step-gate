@@ -1,3 +1,18 @@
+## 0.3.8 — 2026-11-22
+
+**排除备份/临时脚本**（`backup-*` / `*-dump.*` / `*.bak` / `*.orig` / `*.tmp` / `*~`），修"长期红 = 噪音"。
+
+**实测根因**：`G:\workagent1` 里两个 **09-05 留下的未跟踪临时脚本**
+（`backup-dsh-session-persistence-jsonl-index.js`、`zstd-dump.js`）让自动审查**连红 5 次**
+（11-22 14:17 / 16:18 / 18:16 / 20:16 / 22:18，全 RED）。问题是真的（确有裸 catch / 共享状态），
+但那是**一次性工具**、不值得修 ⇒ 长期红会让人学会忽略这条门（比没有门更糟）。
+
+**判据刻意保守**（新增 `isBackupOrTempName()`，只按**文件名形态**）：
+- 排除：`backup-` / `bak-` / `tmp-` / `temp-` / `old-` 开头；`.bak/.orig/.old/.tmp/.temp/.swp` 结尾；`~` 结尾；`[-_.]dump(.)`
+- **不排除**：`db-backup-logic.js`（含 backup 但不在开头 ⇒ 业务代码）、`dump.js`（单纯叫 dump 不算转储工具）、**任何目录名**（`backup/x.js` 仍要审）
+- 开关：`excludeTempFiles: false` 可关
+
+新增 2 条回归测试（含保守边界：业务代码不许被连坐、目录名不算）；全套 **238 pass / 0 fail**。
 ## 0.3.7 — 2026-11-20
 
 **发布缺陷修复：已装副本的契约门自检 ENOENT。**（源码仓绿、装完坏 —— 最该防的那类）
@@ -264,6 +279,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 

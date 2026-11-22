@@ -16,7 +16,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { isAuditablePath, runAutoReview, DEFAULT_MAX_CHANGED_FILES } from '../lib/auto-review.js'
+import { isAuditablePath, isBackupOrTempName, runAutoReview, DEFAULT_MAX_CHANGED_FILES } from '../lib/auto-review.js'
 
 function sh(cmd, args, cwd) {
   return new Promise((resolve) => {
@@ -93,4 +93,33 @@ test('上限 · 可审数真超限 ⇒ 明确跳过（不许静默只审一部�
 
 test('上限 · 默认上限是 200', () => {
   assert.equal(DEFAULT_MAX_CHANGED_FILES, 200)
+})
+
+// ── 备份/临时脚本排除（2026-11-22：workagent1 连红 5 次的根因）────────────────
+
+test('过滤 · 备份/临时脚本按**文件名**排除，但目录名不算', () => {
+  // 实测里真把自动审查搞红的那两个
+  assert.equal(isAuditablePath('backup-dsh-session-persistence-jsonl-index.js'), false)
+  assert.equal(isAuditablePath('zstd-dump.js'), false)
+  // 明确形态
+  for (const n of ['a.bak', 'a.orig', 'a.tmp', 'a~', 'tmp-x.js', 'x_dump.py']) {
+    assert.equal(isAuditablePath(n), false, n + ' 应被排除')
+  }
+  // ★ 保守边界：业务代码不许被连坐
+  assert.equal(isAuditablePath('db-backup-logic.js'), true, '含 backup 但不在开头 ⇒ 业务代码')
+  assert.equal(isAuditablePath('mybackup.js'), true)
+  assert.equal(isAuditablePath('dump.js'), true, '单纯叫 dump.js 不算转储工具')
+  // ★ 只按文件名、不按目录名
+  assert.equal(isAuditablePath('backup/x.js'), true, 'backup/ 目录里的文件仍要审')
+  assert.equal(isAuditablePath('backups/lib/a.js'), true)
+  // 可关开关（用 .js 命名验证：a.bak 的扩展名本来就不在白名单，关掉开关也不会变可审）
+  assert.equal(isAuditablePath('backup-x.js', { excludeTempFiles: false }), true)
+})
+
+test('过滤 · isBackupOrTempName 判据稳定（防以后改宽）', () => {
+  assert.equal(isBackupOrTempName('backup-x.js'), true)
+  assert.equal(isBackupOrTempName('BACKUP-x.js'), true, '大小写不敏感')
+  assert.equal(isBackupOrTempName('zstd-dump.js'), true)
+  assert.equal(isBackupOrTempName('x.v1.backup.js'), false, '结尾不是备份后缀 ⇒ 不排除')
+  assert.equal(isBackupOrTempName(''), false)
 })
