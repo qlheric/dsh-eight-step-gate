@@ -1,3 +1,27 @@
+## 0.4.1 — 2026-11-26
+
+**生产库首跑抓到的 EC-01 误报：Python 的 `/` 不一定是除法。**
+
+**实测场景**：`chain-cloud-agent-server`（智链云途 AI 服务，34 个 py / 2097 行）首跑
+`gate:all` 报 `EC-01@config/ConfigManager.py:42` 判红，源码是
+```python
+file_path=get_project_root() / file_path,     # ← pathlib 路径拼接，不是除法
+```
+**根因**：原放过规则靠「文件里有 `import pathlib`」判定，但真实项目里 `Path` 常经
+**自定义函数/间接导入**获得（这里是 `from util import get_project_root`），
+文件里根本看不到 `import pathlib` ⇒ 规则没生效。
+
+**修法（纪律层面，不是打补丁）**：Python 里 `/` 有**三种**语义（除法 / pathlib 拼接 / 运算符重载），
+静态无法确定 ⇒ **只对"分母是字面量 0"判红**（路径拼接不会写 `/ 0`）；
+裸变量分母在 Python 里降为**候选 warn**，并在 message 里写明原因。
+JS 侧行为不变（JS 的 `/` 没有 pathlib 歧义）。
+
+代价已披露：Python 的裸变量除零风险变成候选（不改变红绿），需人/模型判。
+
+**顺带的实测结论**：首跑 228ms 扫完 34 个 Python 文件 + 42 个可审文件；
+除这条误报外只报出 **1 条真问题**（见台账：`application.yml:72` 明文 Mongo 凭据）。
+
+全套 **241 pass / 0 fail**。
 ## 0.4.0 — 2026-11-26
 
 **自动审查改为「只审 git 已跟踪 / 已暂存的文件」—— 从根上断掉"按文件名枚举追不完"。**
@@ -319,6 +343,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
