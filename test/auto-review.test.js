@@ -60,10 +60,13 @@ test('diff-scope · parseNameStatusZ：增删改 + 重命名都要认得', () =>
   assert.deepEqual(parsed.deleted.sort(), ['src/gone.js', 'src/old.js'])
 })
 
-test('diff-scope · parsePorcelainZ：删除进 deleted，其余进 files', () => {
-  const buffer = Buffer.from([' M src/a.js\0', 'D  src/gone.js\0', '?? src/b.js\0'].join(''), 'utf8')
+test('diff-scope · parsePorcelainZ：删除进 deleted，未跟踪进 untracked，其余进 files', () => {
+  const buffer = Buffer.from([' M src/a.js\0', 'D  src/gone.js\0', '?? src/b.js\0', 'A  src/staged-new.js\0'].join(''), 'utf8')
   const parsed = parsePorcelainZ(buffer)
-  assert.deepEqual(parsed.files.sort(), ['src/a.js', 'src/b.js'])
+  // 未跟踪（??）单独归类 —— 自动审查默认不审它们（2026-11-26 起）
+  assert.deepEqual(parsed.untracked, ['src/b.js'])
+  // 已跟踪修改 + 已暂存新文件都要审
+  assert.deepEqual(parsed.files.sort(), ['src/a.js', 'src/staged-new.js'])
   assert.deepEqual(parsed.deleted, ['src/gone.js'])
 })
 
@@ -113,6 +116,7 @@ test('auto-review · 只审改动面 + 真密钥改动 ⇒ RED，摘要非空', 
   if (repo === null) { t.skip('本机 git 不可用'); return }
   try {
     await writeFile(path.join(repo, 'src', 'leak.js'), 'export const zzz = "sk-proj-abcdefghijklmnopqrstuvwxyz0123"\n', 'utf8')
+    await sh('git', ['add', '-A'], repo) // 判据要求：已跟踪/已暂存才审
     const result = await runAutoReview({ root: repo, persistState: false })
     assert.equal(result.ran, true)
     assert.equal(result.report.exitCode, EXIT.RED)
@@ -131,7 +135,7 @@ test('auto-review · 没有改动 ⇒ 不跑（明确说原因，不是通过）
   try {
     const result = await runAutoReview({ root: repo, persistState: false })
     assert.equal(result.ran, false)
-    assert.match(result.skippedReason, /没有改动|只有删除/)
+    assert.match(result.skippedReason, /没有可审|没有改动|只有删除/)
     assert.equal(result.silent, true, '跳过必须静默（不许刷屏）')
     assert.equal(summarizeForChat(result), null)
   } finally {
@@ -144,6 +148,7 @@ test('auto-review · 干净改动 ⇒ GREEN 且静默', async (t) => {
   if (repo === null) { t.skip('本机 git 不可用'); return }
   try {
     await writeFile(path.join(repo, 'src', 'more.js'), 'export const twice = (n) => n * 2\n', 'utf8')
+    await sh('git', ['add', '-A'], repo) // 判据要求：已跟踪/已暂存才审
     const result = await runAutoReview({ root: repo, persistState: false })
     assert.equal(result.ran, true)
     assert.equal(result.report.exitCode, EXIT.GREEN)
@@ -159,6 +164,7 @@ test('auto-review · 冷却：第二次调用必须跳过', async (t) => {
   if (repo === null) { t.skip('本机 git 不可用'); return }
   try {
     await writeFile(path.join(repo, 'src', 'more.js'), 'export const x = 1\n', 'utf8')
+    await sh('git', ['add', '-A'], repo) // 判据要求：已跟踪/已暂存才审
     const first = await runAutoReview({ root: repo, cooldownSeconds: 600, now: 1_000_000, persistState: true })
     assert.equal(first.ran, true)
     const second = await runAutoReview({ root: repo, cooldownSeconds: 600, now: 1_000_001, persistState: true })
@@ -178,10 +184,46 @@ test('auto-review · 删除文件必须单独披露（不许当没发生）', as
   try {
     await rm(path.join(repo, 'src', 'ok.js'), { force: true })
     await writeFile(path.join(repo, 'src', 'new.js'), 'export const x = 1\n', 'utf8')
+    await sh('git', ['add', '-A'], repo) // 判据要求：已跟踪/已暂存才审
     const result = await runAutoReview({ root: repo, persistState: false })
     assert.equal(result.ran, true)
     assert.equal(result.changed.deleted.includes('src/ok.js'), true)
     assert.equal(result.report.gaps.some((g) => /删除了 1 个文件/.test(g)), true)
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+// ── 2026-11-26 判据：只审 git 已跟踪/已暂存 ────────────────────────────────
+
+test('过滤 · 未跟踪文件不审、已暂存新文件要审（这条钉死"按文件名枚举追不完"的死路）', async (t) => {
+  const repo = await tempRepo()
+  if (repo === null) { t.skip('git 不可用'); return }
+  try {
+    // 未跟踪（不 add）：临时探针脚本形态，带真密钥也不该被审
+    await writeFile(path.join(repo, 'src', '_tmp_probe.js'), 'export const zzz = "sk-proj-abcdefghijklmnopqrstuvwxyz0123"\n', 'utf8')
+    // 已暂存（add）：真实要入库的改动
+    await writeFile(path.join(repo, 'src', 'real.js'), 'export const twice = (n) => n * 2\n', 'utf8')
+    await sh('git', ['add', 'src/real.js'], repo)
+
+    const r = await runAutoReview({ root: repo, persistState: false, ignoreCooldown: true })
+    assert.equal(r.ran, true, `已暂存文件应被审，实际：${r.skippedReason}`)
+    assert.equal(r.changed.files.includes('src/real.js'), true, '已暂存的新文件必须审')
+    assert.equal(r.changed.files.includes('src/_tmp_probe.js'), false, '未跟踪文件不审')
+    assert.equal(r.changed.untrackedSkipped, 1, '要披露"跳过了几个未跟踪文件"')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test('过滤 · excludeUntracked:false 可回到旧行为（未跟踪也审）', async (t) => {
+  const repo = await tempRepo()
+  if (repo === null) { t.skip('git 不可用'); return }
+  try {
+    await writeFile(path.join(repo, 'src', 'loose.js'), 'export const x = 1\n', 'utf8')
+    const r = await runAutoReview({ root: repo, persistState: false, ignoreCooldown: true, excludeUntracked: false })
+    assert.equal(r.ran, true)
+    assert.equal(r.changed.files.includes('src/loose.js'), true)
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

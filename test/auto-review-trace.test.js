@@ -44,6 +44,7 @@ async function repoWithManyChanges(count) {
   await mkdir(path.join(base, 'src'), { recursive: true })
   for (let i = 0; i < count; i += 1) {
     await writeFile(path.join(base, 'src', `f${i}.js`), 'export const x = 1\n', 'utf8')
+    await sh('git', ['add', '-A'], base) // 判据要求：已跟踪/已暂存才审
   }
   return base
 }
@@ -126,3 +127,4 @@ test('留痕 · 冷却跳过也要记（否则看不出"一直被冷却挡住"�
     await rm(repo, { recursive: true, force: true })
   }
 })
+

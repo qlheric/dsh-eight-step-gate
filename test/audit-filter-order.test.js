@@ -41,6 +41,8 @@ async function repoWith(files) {
     await mkdir(path.dirname(target), { recursive: true })
     await writeFile(target, content, 'utf8')
   }
+  // 判据要求"已跟踪/已暂存才审"⇒ 这些造出来的改动必须 add（模拟真实"要入库的改动"）
+  await sh('git', ['add', '-A'], base)
   return base
 }
 
