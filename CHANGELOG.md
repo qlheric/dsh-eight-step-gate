@@ -1,3 +1,29 @@
+## 0.4.3 — 2026-11-26
+
+**T-3 第二轮：修"兜底函数认不全"的三个假红（chain-cloud 902 java 上实测）。**
+
+修前 `edges` 在 chain-cloud 报 **4 条 error**，逐条核上下文后发现 **3 条是假红**：
+
+| # | 位置 | 真相 |
+|---|---|---|
+| 1 | `TradeJob.java:62` `orderNo % shardTotal` | **假红** —— L51 已 `NumberUtil.max(XxlJobHelper.getShardTotal(), 1)` 兜底，永远 ≥1 |
+| 2 | `TradeJob.java:110` `refundNo % shardTotal` | **假红** —— 同上 |
+| 3 | `WorkSchedulingUtils.java:68` `/(24 * 3600)` | 已在 0.4.2 修（常量表达式） |
+| 4 | `UserServiceImpl.java:102` `pageCounts * 1.0 / pageSize` | **真问题** —— `pageSize` 是方法入参且无校验 |
+
+**修法（三处）**：
+1. **`Math.max/Math.min` 回归修复** —— 上一轮改成"要求第二参是正数常量"，把 `Math.max(1, n)` 这种正常写法漏掉了。恢复为"Math.max 无条件算兜底"。
+2. **认 hutool 等工具类兜底** —— `NumberUtil.max(x, 1)` / `Objects.requireNonNullElse(n, 1)` 也算兜底。
+3. **新增 `hasClampAssignment(code, name)`** —— 变量在**赋值处**被 max/min/requireNonNullElse 兜底 ⇒ 放过。
+   本门是词法层、不做数据流分析，所以只做这一件窄事：**同文件内存在 `name = <兜底调用>`**。
+   不追踪重赋值、不追踪跨函数 —— 宁可漏，也不猜。
+
+**结果**：chain-cloud `edges` error **4 → 1**，唯一剩下的是真问题。
+
+**这条教训写死**：🔴 **假红最危险的形式是"让人去改一段本来就对的代码"**。
+`shardTotal` 那条如果直接写进修复方案，就是在害人。**所以每条 error 必须回读上下文再给建议。**
+
+全套 **241 pass / 0 fail**。
 ## 0.4.2 — 2026-11-26
 
 **T-3（Java 适配）第一轮：语言分叉 + 3 条 Java 规则 + 两个大假红修复。**
@@ -375,6 +401,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
