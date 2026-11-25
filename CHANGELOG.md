@@ -1,3 +1,27 @@
+## 0.4.4 — 2026-11-26
+
+**修阻断性 bug：`--scope branch`（合并前审查的基础）在实际仓库上完全不可用。**
+
+**现象**：在 chain-cloud / chain-cloud-agent-server 上跑 `--scope branch` 全部失败：
+```
+git diff master...HEAD --name-status -z 退出码 128:
+fatal: ambiguous argument 'master...HEAD': unknown revision
+```
+
+**根因**：`defaultBranch()` 把 `origin/HEAD` 解析出的 **`origin/master` 削成了 `master`**
+（`.replace(/^origin\//, '')`），而**克隆出来的仓库通常没有本地 `master`**（只有 `origin/master`）⇒ ref 不存在。
+
+**修法**：保留 `origin/` 前缀；并按候选顺序（`origin/HEAD` → `origin/main` → `origin/master` →
+`origin/dev` → `main` → `master` → `dev`）**逐个 `rev-parse --verify` 验证存在**再返回；
+全都找不到退回 `HEAD`（diff 为空而不是报错）。
+
+**实测（修前/修后）**：
+| 仓库 | 修前 | 修后 |
+|---|---|---|
+| chain-cloud（`day02`，领先 origin/master 42 提交） | 失败 / 0 文件 | **改动 63 / 删除 41** |
+| chain-cloud-agent-server（`day02-work`） | 失败 / 0 文件 | **改动 19 / 删除 70** |
+
+全套 **241 pass / 0 fail**。
 ## 0.4.3 — 2026-11-26
 
 **T-3 第二轮：修"兜底函数认不全"的三个假红（chain-cloud 902 java 上实测）。**
@@ -401,6 +425,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
