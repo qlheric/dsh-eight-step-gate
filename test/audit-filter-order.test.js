@@ -123,3 +123,16 @@ test('过滤 · isBackupOrTempName 判据稳定（防以后改宽）', () => {
   assert.equal(isBackupOrTempName('x.v1.backup.js'), false, '结尾不是备份后缀 ⇒ 不排除')
   assert.equal(isBackupOrTempName(''), false)
 })
+
+test('过滤 · 根目录 `_` 开头的散落临时脚本排除，但 dunder 保护', () => {
+  // 2026-11-25 实测：workagent1 根目录 11 个未跟踪文件里全是这类
+  assert.equal(isAuditablePath('_tmp_cdp_smoke.mjs'), false)
+  assert.equal(isAuditablePath('_audit2_20261119_20h.py'), false)
+  assert.equal(isAuditablePath('_nav_chk.py'), false)
+  // ★ dunder 必须保留（Python 包必需文件，排除它会漏真逻辑）
+  assert.equal(isAuditablePath('__init__.py'), true)
+  assert.equal(isAuditablePath('__main__.py'), true)
+  // 目录里的 `_` 开头文件同样适用；但正常业务文件不受影响
+  assert.equal(isAuditablePath('src/_helper.js'), false, '`_` 开头文件按惯例是内部/临时')
+  assert.equal(isAuditablePath('src/helper.js'), true)
+})

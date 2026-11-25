@@ -1,3 +1,20 @@
+## 0.3.9 — 2026-11-26
+
+**补排除规则漏洞：根目录 `_` 开头的散落临时脚本。**（这是同一类噪音的第 3 次）
+
+**实测**：`G:\workagent1` 在 11-25 又连红 3 次，每次 2 条，全在 `_tmp_cdp_smoke.mjs`
+（EC-03 缺 timeout / EC-05 裸 catch）。查根目录 `git status` ⇒ **11 个未跟踪文件全是临时脚本**：
+`_tmp_cdp_smoke.mjs`、`_audit2_…_20h.py` ×5、`tmp_v6_template.html`、`backup-…jsonl-index.js`、`zstd-dump.js` 等。
+
+**为什么 0.3.8 没挡住**：那条规则只覆盖了**顶层 `_`/`.` 开头的目录**（`_tmp/`），
+但 `_tmp_cdp_smoke.mjs` 是**根目录下的文件**（`parts.length === 1`）⇒ 未命中。
+
+**修法**：`isBackupOrTempName` 增加 `^_(?!_)` —— `_` 开头的**文件**视为临时，
+但 **dunder 保护**（`__init__.py` / `__main__.py` 不排除，它们是 Python 包必需文件，排除会漏真逻辑）。
+
+**边界写死**：此排除**只在自动模式生效**；`dsh-gate all`（全仓六门）**不套用** ⇒ 临时文件改名成真代码也逃不过手动全量。
+
+新增 1 条回归测试（含 dunder 保护与 `src/_helper.js` 边界）；全套 **239 pass / 0 fail**。
 ## 0.3.8 — 2026-11-22
 
 **排除备份/临时脚本**（`backup-*` / `*-dump.*` / `*.bak` / `*.orig` / `*.tmp` / `*~`），修"长期红 = 噪音"。
@@ -279,6 +296,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
