@@ -1,6 +1,6 @@
 {
   "name": "@qlheric/dsh-eight-step-gate",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "description": "DSH 八步质量门（第一批）：第⑥步假测试断言探针 + 第③步危险模式门。零运行时依赖、只读、每道门自带 --self-test 阴性对照。",
   "type": "module",
   "license": "MIT",
@@ -69,7 +69,9 @@
     "gate:auto": "node cli/gate-auto.mjs",
     "selftest:auto": "node cli/gate-auto.mjs --self-test",
     "check:host-contract": "node cli/check-host-contract.mjs",
-    "selftest:host-contract": "node cli/check-host-contract.mjs --self-test"
+    "selftest:host-contract": "node cli/check-host-contract.mjs --self-test",
+    "gate:merge": "node cli/gate-merge.mjs",
+    "selftest:merge": "node cli/gate-merge.mjs --self-test"
   },
   "meta": {
     "title": "DSH 八步质量门（Eight-Step Gate）",
