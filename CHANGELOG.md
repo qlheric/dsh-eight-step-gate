@@ -1,3 +1,35 @@
+## 0.4.2 — 2026-11-26
+
+**T-3（Java 适配）第一轮：语言分叉 + 3 条 Java 规则 + 两个大假红修复。**
+
+### 新增
+
+1. **`consequenceFor(op, filePath)` —— 除零后果按语言分叉**。
+   同一段 `a / b` 后果完全不同：JS→`Infinity`；**Java int→`ArithmeticException`**；
+   Python int→`ZeroDivisionError`；Go→`panic`；C/C++→UB；C#→`DivideByZeroException`。
+   写死 JS 文案去解释 Java 的 `int/0` **比不报更坏**（看起来专业但结论错）。
+2. **EC-08 Java `Optional.get()` 未判空**（候选）、**EC-09 `parseInt/parseLong/BigDecimal` 未包 try**（候选）、
+   **EC-10 流/连接未关闭（try-with-resources 缺失）**（error）。
+   每条都带 `EDGE_REMEDIATION`（可直接照抄的修复写法）。
+
+### 修的两个大假红（在 chain-cloud 902 java / 51,091 行上实测出来）
+
+| 规则 | 修前 | 修后 | 根因 |
+|---|---|---|---|
+| **EC-08** | 38 条 | **0 条** | 首版"任何无参 `.get()` 都报"，但真实 Java 里最常见的是 `ThreadLocal.get()`、hutool `JSON.get()` —— **接近 100% 假红**。收窄到"文件里能看出该变量是 Optional（`Optional<T> x` 声明 或 `Optional.of/empty/ofNullable` 赋值）"才报。 |
+| **DP-03** | 9 条 | **1 条**（真） | 8 条已用 `maskToken()` 脱敏却被判红。新增规则级 `notIf` 放过条件：行内出现 `mask/desensit*/redact*/sanitiz*/hide/star/***` ⇒ 不报。剩下的 1 条是真问题（`JwtUtils.java:79` 直接打原始 token）。 |
+| **EC-01** | 4 error | **3 error** | `(int)(a-b) / (24 * 3600)` 的常量表达式分母被误判。新增"纯常量算术表达式（不含任何标识符）⇒ 安全"。 |
+
+### 实测结论（chain-cloud）
+
+- EC-01 剩 **3 条 error，抽样全为真**：`shardTotal`（分片总数）、`pageSize`（分页大小）—— Java 里为 0 会抛 `ArithmeticException`
+- EC-09 **60 条候选**（warn）—— 噪音偏大但都是真形态（`Integer.parseInt(...)` 无 try）
+- EC-08 归零
+- 首跑耗时 **1,797 ms / 902 文件**，零写入（git 状态与 902 文件 mtime 全部未变）
+
+全套 **241 pass / 0 fail**。
+
+**T-3 未完成部分**：`@Transactional` 缺 rollbackFor、`==` 比较字符串、`ConcurrentHashMap` 复合操作非原子 —— 下一轮。
 ## 0.4.1 — 2026-11-26
 
 **生产库首跑抓到的 EC-01 误报：Python 的 `/` 不一定是除法。**
@@ -343,6 +375,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
