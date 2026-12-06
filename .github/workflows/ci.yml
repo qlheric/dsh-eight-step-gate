@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  test-and-selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run unit & bypass-hardening tests
+        run: npm test
+      - name: Verify negative-control self-tests (must exit 2 on bad fixtures)
+        run: |
+          for cmd in \
+            "cli/requirement-coverage.mjs --self-test" \
+            "cli/edge-conditions.mjs --self-test" \
+            "cli/dangerous-patterns.mjs --self-test" \
+            "cli/assertion-probe.mjs --self-test" \
+            "cli/observability-rollback.mjs --self-test" \
+            "cli/signoff.mjs --self-test" \
+            "cli/gate-all.mjs --self-test"; do
+            set +e
+            node $cmd
+            rc=$?
+            set -e
+            if [ "$rc" -ne 2 ]; then
+              echo "Expected exit 2 for $cmd, got $rc"
+              exit 1
+            fi
+          done
+      - name: Verify dangerous-patterns rule-check (7/7 triggerable)
+        run: npm run rule-check

@@ -1,8 +1,10 @@
 # dsh-eight-step-gate
 
+[![CI](https://github.com/qlheric/dsh-eight-step-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/qlheric/dsh-eight-step-gate/actions/workflows/ci.yml)
+
 把「AI 写的代码能不能上线」拆成**八步 + 三层门**的可执行门链。
 
-方法论出处：`G:\Obsidian\超级大脑\30-工程\AI代码八步质量门.md`（老大 2026-11-10 拍板开工）。
+设计方法论：确定性门定红绿 + 跨家族模型 advisory + 人工签字（每门自带阴性对照自检）。
 
 **已交付六道门**：第①需求覆盖账 · 第②边界条件 · 第③危险模式 · 第⑥假测试断言探针 · 第⑦监控回滚存在性 · 第⑧签字。
 **剩下两步（④性能 · ⑤可维护性）明确不解决** —— 见「不解决什么」。
@@ -59,7 +61,7 @@ dsh plugin --profile <你的 profile> add file:<绝对路径>/qlheric-dsh-eight-
 
 零运行时依赖、零构建。装完重启 dsh，应看到 `[dsh-eight-step-gate] 已注册 6 个工具：…`。
 
-宿主兼容声明：`>=0.2.2-rc.1 <0.3.0`（本机验证版本 0.2.2-rc.1）。
+宿主兼容声明：`>=0.2.2-rc.1 <0.3.0`（实测验证版本 0.2.2-rc.1）。
 
 ## 工具面（六道门）
 
@@ -156,8 +158,7 @@ npm run gate:auto -- <项目根> --ignore-cooldown  # 强制跑（跳过冷却�
 
 ## 门能红：阴性对照（**真跑过，不是"设计上能红"**）
 
-每道门自带 `--self-test`：往临时目录注入一份**坏样本**，跑完必须 `exit 2`。
-范式照抄 `G:\workagent2\tools\dsh-upkeep\perf-budget.mjs --self-test`（逐行 `✗ …` 状态词 + exit 2）。
+每道门自带 `--self-test`：往临时目录注入一份**坏样本**，跑完必须 `exit 2`（逐行 `✗ …` 状态词 + exit 2）。
 
 ```bash
 node cli/requirement-coverage.mjs --self-test   # ①  exit 2
@@ -224,7 +225,7 @@ const sample = `try { doThing() } catch {}`
 
 | 步 | 为什么不解决 |
 |---|---|
-| ④ 性能 | 阈值门要接 `perf-budget.mjs`（本机已亲验能红的那道门）与 k6，不是本插件。 |
+| ④ 性能 | 阈值门需对接专用性能预算脚本与压测工具（如 k6），不在本插件范围内。 |
 | ⑤ 可维护性 | 复杂度/重复检测 + ArchUnit（且必须 `failOnEmptyShould=true`）。 |
 
 ### 各门**也**不解决这些
