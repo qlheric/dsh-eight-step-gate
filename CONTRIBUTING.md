@@ -50,3 +50,19 @@ npm test
 ## 许可
 
 MIT，提交即表示同意以 MIT 发布。
+## 关于测试夹具里的"假密钥"
+
+本仓库的测试夹具（`test/` 与 `cli/*.mjs` 的自检样本）里**故意**包含若干"看起来像真密钥"的字符串，例如：
+
+```
+sk-proj-abcdefghijklmnopqrstuvwxyz0123
+sk-ant-abcdefghijklmnopqrstuvwxyz0123
+ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8
+AKIAIOSFODNN7EXAMPLE          ← AWS 官方文档示例值
+```
+
+**它们全部是明显序列或官方示例值，不是真凭据。** 用途是验证 DP-02（硬编码密钥）规则
+能真的抓到这些**形态**——一个检测器如果连自己的夹具都抓不到，它就不该被信任。
+
+如果你用密钥扫描器扫本仓库会命中这些，属于**预期**。请不要"修复"它们，
+否则对应规则会失去阴性对照。

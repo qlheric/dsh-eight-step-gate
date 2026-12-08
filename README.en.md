@@ -2,7 +2,7 @@
 
 Turns "is this AI-written code safe to ship?" into an **eight-step, three-layer** executable gate chain.
 
-Methodology source: `G:\Obsidian\超级大脑\30-工程\AI代码八步质量门.md` (approved 2026-11-10).
+Methodology source: `内部方法论文档` (approved 2026-11-10).
 
 **Six gates shipped**: ① requirement coverage · ② boundary conditions · ③ dangerous patterns · ⑥ fake-test assertion probe · ⑦ observability & rollback presence · ⑧ sign-off.
 **Two steps are explicitly out of scope** — ④ performance and ⑤ maintainability. See "What it does not solve".
@@ -122,7 +122,7 @@ it verifies "*a bad sample can be turned red*", so it **returns 2 when the self-
 
 Every gate ships `--self-test`: it injects a **bad sample** into a temp directory and must
 exit `2`. The pattern copies
-`G:\workagent2\tools\dsh-upkeep\perf-budget.mjs --self-test` (line-by-line `✗ …` status words + exit 2).
+`本机工具目录/perf-budget.mjs --self-test` (line-by-line `✗ …` status words + exit 2).
 
 ```bash
 node cli/requirement-coverage.mjs --self-test   # ①  exit 2

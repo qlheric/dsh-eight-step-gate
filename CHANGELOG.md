@@ -15,7 +15,7 @@
 
 ### 为什么必须做基线对比
 
-实测 chain-cloud（`day02` 领先 `origin/master` 42 提交）：
+实测 一个真实微服务项目（分支领先主线 42 提交）：
 
 | | edges | dangerous |
 |---|---|---|
@@ -60,7 +60,7 @@
 
 **修阻断性 bug：`--scope branch`（合并前审查的基础）在实际仓库上完全不可用。**
 
-**现象**：在 chain-cloud / chain-cloud-agent-server 上跑 `--scope branch` 全部失败：
+**现象**：在 一个微服务项目 / 一个 Python AI 服务项目 上跑 `--scope branch` 全部失败：
 ```
 git diff master...HEAD --name-status -z 退出码 128:
 fatal: ambiguous argument 'master...HEAD': unknown revision
@@ -76,15 +76,15 @@ fatal: ambiguous argument 'master...HEAD': unknown revision
 **实测（修前/修后）**：
 | 仓库 | 修前 | 修后 |
 |---|---|---|
-| chain-cloud（`day02`，领先 origin/master 42 提交） | 失败 / 0 文件 | **改动 63 / 删除 41** |
-| chain-cloud-agent-server（`day02-work`） | 失败 / 0 文件 | **改动 19 / 删除 70** |
+| 微服务项目（分支领先主线 42 提交） | 失败 / 0 文件 | **改动 63 / 删除 41** |
+| 一个 Python AI 服务项目（`day02-work`） | 失败 / 0 文件 | **改动 19 / 删除 70** |
 
 全套 **241 pass / 0 fail**。
 ## 0.4.3 — 2026-11-26
 
-**T-3 第二轮：修"兜底函数认不全"的三个假红（chain-cloud 902 java 上实测）。**
+**T-3 第二轮：修"兜底函数认不全"的三个假红（一个 902 个 Java 文件的微服务项目 上实测）。**
 
-修前 `edges` 在 chain-cloud 报 **4 条 error**，逐条核上下文后发现 **3 条是假红**：
+修前 `edges` 在 一个微服务项目 报 **4 条 error**，逐条核上下文后发现 **3 条是假红**：
 
 | # | 位置 | 真相 |
 |---|---|---|
@@ -100,7 +100,7 @@ fatal: ambiguous argument 'master...HEAD': unknown revision
    本门是词法层、不做数据流分析，所以只做这一件窄事：**同文件内存在 `name = <兜底调用>`**。
    不追踪重赋值、不追踪跨函数 —— 宁可漏，也不猜。
 
-**结果**：chain-cloud `edges` error **4 → 1**，唯一剩下的是真问题。
+**结果**：一个微服务项目 `edges` error **4 → 1**，唯一剩下的是真问题。
 
 **这条教训写死**：🔴 **假红最危险的形式是"让人去改一段本来就对的代码"**。
 `shardTotal` 那条如果直接写进修复方案，就是在害人。**所以每条 error 必须回读上下文再给建议。**
@@ -120,7 +120,7 @@ fatal: ambiguous argument 'master...HEAD': unknown revision
    **EC-10 流/连接未关闭（try-with-resources 缺失）**（error）。
    每条都带 `EDGE_REMEDIATION`（可直接照抄的修复写法）。
 
-### 修的两个大假红（在 chain-cloud 902 java / 51,091 行上实测出来）
+### 修的两个大假红（在 一个 902 个 Java 文件 / 51,091 行的微服务项目上实测出来）
 
 | 规则 | 修前 | 修后 | 根因 |
 |---|---|---|---|
@@ -128,7 +128,7 @@ fatal: ambiguous argument 'master...HEAD': unknown revision
 | **DP-03** | 9 条 | **1 条**（真） | 8 条已用 `maskToken()` 脱敏却被判红。新增规则级 `notIf` 放过条件：行内出现 `mask/desensit*/redact*/sanitiz*/hide/star/***` ⇒ 不报。剩下的 1 条是真问题（`JwtUtils.java:79` 直接打原始 token）。 |
 | **EC-01** | 4 error | **3 error** | `(int)(a-b) / (24 * 3600)` 的常量表达式分母被误判。新增"纯常量算术表达式（不含任何标识符）⇒ 安全"。 |
 
-### 实测结论（chain-cloud）
+### 实测结论（一个微服务项目）
 
 - EC-01 剩 **3 条 error，抽样全为真**：`shardTotal`（分片总数）、`pageSize`（分页大小）—— Java 里为 0 会抛 `ArithmeticException`
 - EC-09 **60 条候选**（warn）—— 噪音偏大但都是真形态（`Integer.parseInt(...)` 无 try）
@@ -142,7 +142,7 @@ fatal: ambiguous argument 'master...HEAD': unknown revision
 
 **生产库首跑抓到的 EC-01 误报：Python 的 `/` 不一定是除法。**
 
-**实测场景**：`chain-cloud-agent-server`（智链云途 AI 服务，34 个 py / 2097 行）首跑
+**实测场景**：`一个 Python AI 服务项目`（智链云途 AI 服务，34 个 py / 2097 行）首跑
 `gate:all` 报 `EC-01@config/ConfigManager.py:42` 判红，源码是
 ```python
 file_path=get_project_root() / file_path,     # ← pathlib 路径拼接，不是除法
@@ -189,7 +189,7 @@ JS 侧行为不变（JS 的 `/` 没有 pathlib 歧义）。
 
 **补排除规则漏洞：根目录 `_` 开头的散落临时脚本。**（这是同一类噪音的第 3 次）
 
-**实测**：`G:\workagent1` 在 11-25 又连红 3 次，每次 2 条，全在 `_tmp_cdp_smoke.mjs`
+**实测**：`本机一个仓库` 在 11-25 又连红 3 次，每次 2 条，全在 `_tmp_cdp_smoke.mjs`
 （EC-03 缺 timeout / EC-05 裸 catch）。查根目录 `git status` ⇒ **11 个未跟踪文件全是临时脚本**：
 `_tmp_cdp_smoke.mjs`、`_audit2_…_20h.py` ×5、`tmp_v6_template.html`、`backup-…jsonl-index.js`、`zstd-dump.js` 等。
 
@@ -206,7 +206,7 @@ JS 侧行为不变（JS 的 `/` 没有 pathlib 歧义）。
 
 **排除备份/临时脚本**（`backup-*` / `*-dump.*` / `*.bak` / `*.orig` / `*.tmp` / `*~`），修"长期红 = 噪音"。
 
-**实测根因**：`G:\workagent1` 里两个 **09-05 留下的未跟踪临时脚本**
+**实测根因**：`本机一个仓库` 里两个 **09-05 留下的未跟踪临时脚本**
 （`backup-dsh-session-persistence-jsonl-index.js`、`zstd-dump.js`）让自动审查**连红 5 次**
 （11-22 14:17 / 16:18 / 18:16 / 20:16 / 22:18，全 RED）。问题是真的（确有裸 catch / 共享状态），
 但那是**一次性工具**、不值得修 ⇒ 长期红会让人学会忽略这条门（比没有门更糟）。
@@ -256,7 +256,7 @@ JS 侧行为不变（JS 的 `/` 没有 pathlib 歧义）。
 
 ### 全局入口
 
-`npm run gate:all` 只在插件源码目录有效（老大平时在 `G:\workagent2`，那里没有这个 script）。
+`npm run gate:all` 只在插件源码目录有效（维护者平时在 `本机主仓`，那里没有这个 script）。
 已在 `~\.dsh\bin\dsh-gate.cmd`（该目录在 PATH）放全局入口：
 
 ```
@@ -424,7 +424,7 @@ rewritePluginSource 注释："source record whose `kind` is `'plugin'`" → prod
 第一批发出来。插件骨架全套（package.json / cordis.patch.yml / locale / icon.svg / index.js / lib/ / cli/），
 两个门工具：`gate_assertion_probe`、`gate_dangerous_patterns`。
 
-方法论出处：`G:\Obsidian\超级大脑\30-工程\AI代码八步质量门.md`（老大 2026-11-10 拍板开工）。
+方法论出处：`内部方法论文档`（维护者 2026-11-10 拍板开工）。
 
 底座四层：
 
