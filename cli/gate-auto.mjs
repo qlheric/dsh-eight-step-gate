@@ -76,6 +76,10 @@ async function selfTest() {
     // esg:self-begin reason=夹具：自检用的故意坏样本（真密钥形态），不是被审代码
     await writeFile(path.join(repo, 'src', 'leak.js'), 'export const zzz = "sk-proj-abcdefghijklmnopqrstuvwxyz0123"\n', 'utf8')
     // esg:self-end
+    // ★ 2026-12-08 修回归：0.4.0 起自动审查**只审 git 已跟踪/已暂存**的文件，
+    //   夹具若不 `git add` 就是未跟踪 ⇒ 被跳过 ⇒ 本项永远"未跑" ⇒ 自检失败（exit 4）。
+    //   这里 add 一下，等价于"用户把新文件暂存了"这个真实场景。
+    await runCmd('git', ['add', 'src/leak.js'], repo)
     const red = await runAutoReview({ root: repo, persistState: false })
     const redOk = red.ran === true && red.report?.exitCode === EXIT.RED
 

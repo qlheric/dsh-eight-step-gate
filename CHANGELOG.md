@@ -1,3 +1,14 @@
+## 0.5.1 — 2026-12-08
+
+**修自检回归：`gate-auto --self-test` 第①项永远"未跑"（exit 4）。**
+
+0.4.0 把自动审查改成「只审 git 已跟踪/已暂存」之后，自检里造的 `src/leak.js` 是**未跟踪**文件
+⇒ 被跳过 ⇒ `ran: false` ⇒ ① 项（期望 RED）失败 ⇒ 整份自检 exit 4。
+
+修法：自检造完夹具后 `git add`，等价于"用户把新文件暂存了"这个真实场景。
+
+**为什么 249 个测试全绿却没发现**：`npm test` **不跑**三套 `--self-test`。
+它们只在 `dsh-gate selftest` 里跑。⇒ **发布前必须单独跑一次自检**（已写进 CONTRIBUTING 口径）。
 ## 0.5.0 — 2026-11-26
 
 **新增合并前审查 `gate:merge`（pre-merge gate）：分支 vs 主线的基线对比。**
@@ -472,6 +483,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
