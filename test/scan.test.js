@@ -130,10 +130,13 @@ test('extractReason：没有 reason 参数时返回 null', () => {
 })
 
 test('isInsideRoot：判定路径是否在根目录之内', () => {
-  assert.equal(isInsideRoot('C:\\a', 'C:\\a'), true)
-  assert.equal(isInsideRoot('C:\\a', 'C:\\a\\b\\c'), true)
-  assert.equal(isInsideRoot('C:\\a', 'C:\\b'), false)
-  assert.equal(isInsideRoot('C:\\a', 'C:\\a\\..\\b'), false)
+  // 路径语法跟随平台；Linux runner 不能拿 Windows 盘符路径测 path.relative。
+  const root = process.platform === 'win32' ? 'C:\\a' : '/a'
+  const outside = process.platform === 'win32' ? 'C:\\b' : '/b'
+  assert.equal(isInsideRoot(root, root), true)
+  assert.equal(isInsideRoot(root, path.join(root, 'b', 'c')), true)
+  assert.equal(isInsideRoot(root, outside), false)
+  assert.equal(isInsideRoot(root, path.join(root, '..', 'b')), false)
 })
 
 test('findGatePackageRoot：**扫描根内自称是门包的目录不算「门自身包」**（绕过漏洞的修复点）', async () => {
