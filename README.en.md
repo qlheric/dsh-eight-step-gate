@@ -34,7 +34,7 @@ dsh-eight-step-gate/
 │   ├── tools-batch2.js   # model-facing tool specs (gates ①②⑦⑧)
 │   ├── registry.js       # registration/rollback layer (testable without deps)
 │   ├── requirement-coverage.js  # ① requirement coverage ledger (RC-01 ~ RC-07)
-│   ├── edge-conditions.js       # ② boundary conditions (EC-01 ~ EC-07)
+│   ├── edge-conditions.js       # ② boundary conditions (EC-01 ~ EC-10)
 │   ├── dangerous-patterns.js    # ③ dangerous patterns (DP-01 ~ DP-08, incl. high-entropy secret detection)
 │   ├── assertion-probe.js       # ⑥ fake-test assertion probe (AT-01 ~ AT-06 + AT-MAP-01)
 │   ├── observability-rollback.js# ⑦ observability & rollback presence (OR-01 ~ OR-08)

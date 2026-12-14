@@ -36,7 +36,7 @@ dsh-eight-step-gate/
 │   ├── tools-batch2.js   # 模型面工具 spec（第①②⑦⑧四道）
 │   ├── registry.js       # 注册/回滚层（可零依赖测）
 │   ├── requirement-coverage.js  # 第①步：需求覆盖账（RC-01 ~ RC-07）
-│   ├── edge-conditions.js       # 第②步：边界条件（EC-01 ~ EC-07）
+│   ├── edge-conditions.js       # 第②步：边界条件（EC-01 ~ EC-10）
 │   ├── dangerous-patterns.js    # 第③步：危险模式（DP-01 ~ DP-08，含高熵密钥检测）
 │   ├── assertion-probe.js       # 第⑥步：假测试断言探针（AT-01 ~ AT-06 + AT-MAP-01）
 │   ├── observability-rollback.js# 第⑦步：监控回滚存在性（OR-01 ~ OR-08）

@@ -1,3 +1,18 @@
+## 0.5.3 — 2026-12-15
+
+**工具描述与真实规则对齐：`gate_edge_conditions` 从「六类」→「九类」。**
+
+`lib/tools.js` / `lib/edge-conditions.js` 里早已是 9 条规则（EC-08 `Optional.get()` 未判空、
+EC-09 `parseInt/parseLong/BigDecimal` 未包 try、EC-10 流/连接未关闭），
+但**工具描述仍写"六类"且只列到 EC-07** —— 三处口径不一致（这是加规则时漏改的第 4 处）。
+
+修法：
+- `lib/tools-batch2.js` 的 `gate_edge_conditions` description：六类 → **九类**，补 EC-08/09/10 三条说明
+- `README.md` / `README.en.md` 的目录注释：`EC-01 ~ EC-07` → `EC-01 ~ EC-10`
+
+**防再犯**：改规则/规则数时检查 4 处 —— 规则表 / 严重度 / 处置口径 / **工具描述**（本轮就是补第 4 处）。
+
+全套 **250 pass / 0 fail**。
 ## 0.5.2 — 2026-12-15
 
 **修排除规则误伤：`build` / `dist` / `coverage` 子串匹配把真源码跳过**（维护者提交的修正）。
@@ -499,6 +514,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
