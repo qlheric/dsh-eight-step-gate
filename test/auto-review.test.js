@@ -23,8 +23,9 @@ import {
   collectChangedFiles, parseNameStatusZ, parsePorcelainZ, DIFF_SCOPES,
 } from '../lib/diff-scope.js'
 import {
-  runAutoReview, selectAutoGates, stateFilePath, summarizeForChat,
+  isAuditablePath, runAutoReview, selectAutoGates, stateFilePath, summarizeForChat,
 } from '../lib/auto-review.js'
+import { matchesExcludedPathPart, scanSpecificFiles } from '../lib/scan.js'
 import { EXIT } from '../lib/contract.js'
 
 function sh(cmd, args, cwd) {
@@ -224,6 +225,42 @@ test('过滤 · excludeUntracked:false 可回到旧行为（未跟踪也审）',
     const r = await runAutoReview({ root: repo, persistState: false, ignoreCooldown: true, excludeUntracked: false })
     assert.equal(r.ran, true)
     assert.equal(r.changed.files.includes('src/loose.js'), true)
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test('过滤 · 按路径段精确匹配，防止 build/dist/coverage 子串误伤真实源码', async (t) => {
+  // 合法源码名含 build/dist/coverage 子串：必须可审
+  assert.equal(isAuditablePath('src/builder.js'), true)
+  assert.equal(isAuditablePath('src/redistribute.js'), true)
+  assert.equal(isAuditablePath('src/coverage.js'), true)
+  assert.equal(isAuditablePath('src/rebuild.ts'), true)
+
+  // 真正的产物/依赖目录段：必须跳过
+  assert.equal(isAuditablePath('build/app.js'), false)
+  assert.equal(isAuditablePath('packages/web/dist/index.js'), false)
+  assert.equal(isAuditablePath('coverage/lcov.js'), false)
+  assert.equal(isAuditablePath('node_modules/pkg/index.js'), false)
+  assert.equal(isAuditablePath('src/__snapshots__/a.js'), false)
+
+  // 多段自定义排除：按段边界匹配，不误伤相似前缀
+  assert.equal(matchesExcludedPathPart('gen/out/a.js', ['gen/out']), true)
+  assert.equal(matchesExcludedPathPart('src/gen/out/a.js', ['gen/out']), true)
+  assert.equal(matchesExcludedPathPart('src/gen/output.js', ['gen/out']), false)
+
+  const repo = await tempRepo()
+  if (repo === null) { t.skip('git 不可用'); return }
+  try {
+    await writeFile(path.join(repo, 'src', 'builder.js'), 'export const run = (s) => eval(s)\n', 'utf8')
+    await sh('git', ['add', 'src/builder.js'], repo)
+
+    const scanned = await scanSpecificFiles(repo, ['src/builder.js'])
+    assert.equal(scanned.files.length, 1, 'scanSpecificFiles 不得因 build 子串跳过 src/builder.js')
+
+    const r = await runAutoReview({ root: repo, persistState: false, ignoreCooldown: true })
+    assert.equal(r.ran, true)
+    assert.equal(r.report.exitCode, EXIT.RED, 'src/builder.js 内的 eval 必须判 RED(2)')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

@@ -1,3 +1,19 @@
+## 0.5.2 — 2026-12-15
+
+**修排除规则误伤：`build` / `dist` / `coverage` 子串匹配把真源码跳过**（维护者提交的修正）。
+
+旧实现用 `text.includes(frag)` 做**子串**匹配，于是 `src/builder.js`（含 `build`）、
+`src/redistribute.js`（含 `dist`）、`src/coverage.js`（含 `coverage`）都被当成"构建产物/覆盖报告"跳过。
+**这类文件不会被审**，而且完全静默。
+
+修法：新增 `matchesExcludedPathPart(posixRel, excludeParts)`，**按路径段精确匹配**：
+- 单段规则（如 `build`）：仅当某个路径段**完全等于**它时命中
+- 多段规则（如 `gen/out`）：按 `/` 段边界连续匹配，不误伤 `gen/output`
+
+调用点三处：`isAuditablePath`（auto-review）、`scanWorkspace`、`scanSpecificFiles`。
+`ALWAYS_SKIP_PATH_PARTS` 现有 5 项均为单段（`node_modules` / `dist` / `build` / `coverage` / `__snapshots__`）。
+
+新增 1 条回归测试（6 个"合法源码名"必须可审 + 4 个真产物目录必须跳过 + 多段规则边界）；全套 **250 pass / 0 fail**。
 ## 0.5.1 — 2026-12-08
 
 **修自检回归：`gate-auto --self-test` 第①项永远"未跑"（exit 4）。**
@@ -483,6 +499,7 @@ shell:true / eval / 关 TLS / 宽泛 CI 写权限。
   伪造未闭合 `esg:self-begin` ⇒ 照红；声明写在代码行尾 ⇒ 不算声明。
 - **`--self-test` 加对抗 canary**：伪造门包场景必须判红，否则整档 exit 4（不许静默变绿）。
 - 顺带清理：`tmp-debug.mjs` 临时残留删除（并加 `.gitignore` 防复发）。
+
 
 
 
